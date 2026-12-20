@@ -1,0 +1,2 @@
+teacher,student,n,k,m,N,seed,steps,test_fvu,train_fvu,val_fvu,params,width,hits,M,seconds,top_share,degree_share,ica_align,ov1,ov2,ov3,ov4,var1,var2,var3,var4
+hypergraph,gated_long_closed_slow_x16,320,3,160,45255,0,320000,0.8547788858413696,0.2756054103374481,0.8336385488510132,10845249,64,73,73,77300.9,,,,,,,,,,,

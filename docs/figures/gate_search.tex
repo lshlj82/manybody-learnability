@@ -1,0 +1,99 @@
+% The gated search, schematically: (a) one hard-concrete gate, (b) the course of training, (c) recall against the sample size and
+% the threshold x_c (the student is in students.tex).
+% Compile: pdflatex gate_search.tex  (standalone; docs/figures/gate_search.tex)
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{txfonts}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{ctrue}{HTML}{1F9E74}\definecolor{cfalse}{HTML}{D9472B}\definecolor{chi}{HTML}{14213D}
+\definecolor{cmlp}{HTML}{2A63B8}
+\tikzset{
+  lab/.style={font=\footnotesize,inner sep=0pt,align=center},
+  sm/.style={font=\scriptsize,inner sep=0pt,align=center},
+  title/.style={anchor=west,font=\normalsize,inner sep=0pt},
+  spin/.style={circle,draw=black!70,line width=0.5pt,fill=white,minimum size=3.6mm,inner sep=0pt,font=\tiny},
+  unit/.style={rectangle,draw=black!70,line width=0.5pt,fill=black!8,minimum size=3.6mm,inner sep=0pt,font=\tiny},
+  gate/.style={circle,draw=black!70,line width=0.5pt,minimum size=3.6mm,inner sep=0pt,font=\tiny},
+  ax/.style={-{Stealth[length=1.8mm]},line width=0.5pt,black!75},
+  flow/.style={-{Stealth[length=1.6mm]},line width=0.5pt,black!60},
+  dot/.style={circle,minimum size=1.7mm,inner sep=0pt},
+}
+\begin{document}
+\begin{tikzpicture}
+% ================================================================== (a) one gate
+\node[title] at (5.75,5.6) {(a)};
+\node[lab] at (8.5,5.15) {one gate in one training step};
+\node[sm,align=left,anchor=north west] at (6.3,4.8) {1.\ draw noise $u$, uniform in $(0,1)$\\[1pt]
+  2.\ $s=\mathrm{sigmoid}\bigl[(\ln\frac{u}{1-u}+\log\alpha_h)/\beta\bigr]$\\[1pt]
+  3.\ stretch $s$ to the interval $(-0.1,\,1.1)$\\[1pt]
+  4.\ clip to $[0,1]$: this is $z_h$};
+% density of the stretched variable for log alpha = 0, beta = 2/3
+\begin{scope}[shift={(6.9,0.75)}]
+  \fill[cfalse!45] plot[domain=0.02:0.0833,samples=12,variable=\s] ({3.0*(-0.1+1.2*\s)},{0.75*0.6667*pow(\s,-1.6667)*pow(1-\s,-1.6667)/pow(pow(\s,-0.6667)+pow(1-\s,-0.6667),2)}) -- (0,0) -- (-0.228,0) -- cycle;
+  \fill[ctrue!45] plot[domain=0.9167:0.98,samples=12,variable=\s] ({3.0*(-0.1+1.2*\s)},{0.75*0.6667*pow(\s,-1.6667)*pow(1-\s,-1.6667)/pow(pow(\s,-0.6667)+pow(1-\s,-0.6667),2)}) -- (3.228,0) -- (3.0,0) -- cycle;
+  \draw[chi,line width=0.9pt] plot[domain=0.02:0.98,samples=70,variable=\s] ({3.0*(-0.1+1.2*\s)},{0.75*0.6667*pow(\s,-1.6667)*pow(1-\s,-1.6667)/pow(pow(\s,-0.6667)+pow(1-\s,-0.6667),2)});
+  \draw[ax] (-0.45,0)--(3.6,0);
+  \draw[black!60,line width=0.4pt,densely dashed] (0,0)--(0,1.9); \draw[black!60,line width=0.4pt,densely dashed] (3,0)--(3,1.9);
+  \foreach \x/\t in {0/0,3/1} {\draw[black!75,line width=0.5pt] (\x,0)--(\x,-0.08); \node[sm,anchor=north] at (\x,-0.14) {\t};}
+  \node[sm,anchor=north] at (1.5,-0.14) {stretched $s$};
+  \node[sm,text=cfalse!80!black,anchor=south] at (-0.15,1.95) {$z_h=0$\\ exactly};
+  \node[sm,text=ctrue!70!black,anchor=south] at (3.15,1.95) {$z_h=1$\\ exactly};
+  \node[sm] at (1.5,0.95) {$0<z_h<1$};
+\end{scope}
+\node[sm,anchor=north] at (8.4,-0.3) {learned: $\log\alpha_h$ (shown: $\log\alpha_h=0$); it shifts the\\ weight between the two shaded parts};
+
+% ================================================================== (b) the course of training
+\node[title] at (11.25,5.6) {(b)};
+\node[lab] at (14.4,5.15) {course of training};
+\begin{scope}[shift={(12.2,2.3)}]
+  \draw[ax] (0,0)--(4.9,0); \draw[ax] (0,0)--(0,2.6);
+  \node[sm,anchor=north] at (2.45,-0.12) {training step};
+  \node[sm,rotate=90,anchor=south] at (-0.32,1.2) {share of gates open};
+  \draw[black!75,line width=0.5pt] (-0.07,2.1)--(0,2.1); \node[sm,anchor=east] at (-0.1,2.1) {1};
+  \node[sm,anchor=east] at (-0.1,0) {0};
+  \draw[cfalse,line width=1pt] (0,2.1)--(0.55,2.1) .. controls (0.95,2.1) and (0.95,0.03) .. (1.45,0.03)--(4.6,0.03);
+  \draw[ctrue!80!black,line width=1pt] (0,2.14)--(4.6,2.14);
+  \draw[ctrue!80!black,line width=1pt,densely dashed] (0,2.06)--(2.3,2.06) .. controls (2.9,2.06) and (2.9,0.09) .. (3.6,0.09)--(4.6,0.09);
+  \node[sm,text=cfalse!85!black,anchor=west] at (1.25,0.55) {false groups};
+  \node[sm,text=ctrue!60!black,anchor=south east] at (4.7,2.22) {true groups, enough samples};
+  \node[sm,text=ctrue!60!black,anchor=west] at (3.1,1.3) {true groups,\\ too few};
+\end{scope}
+% three states of the candidates
+\foreach \x/\t/\st in {12.5/start/0,14.4/{false gates\\ closed}/1,16.3/{end, too few\\ samples}/2}{
+  \foreach \c in {0,...,23}{
+    \pgfmathtruncatemacro{\col}{mod(\c,6)} \pgfmathtruncatemacro{\row}{\c/6}
+    \pgfmathtruncatemacro{\istrue}{(\c==4)||(\c==9)||(\c==20) ? 1 : 0}
+    \ifnum\istrue=1
+      \ifnum\st=2 \node[dot,draw=ctrue!80!black,line width=0.4pt] at ({\x-0.55+0.22*\col},{1.35-0.22*\row}) {};
+      \else \node[dot,fill=ctrue!80!black] at ({\x-0.55+0.22*\col},{1.35-0.22*\row}) {};\fi
+    \else
+      \ifnum\st=0 \node[dot,fill=cfalse!75] at ({\x-0.55+0.22*\col},{1.35-0.22*\row}) {};
+      \else \node[dot,draw=cfalse!75,line width=0.4pt] at ({\x-0.55+0.22*\col},{1.35-0.22*\row}) {};\fi
+    \fi}
+  \node[sm,anchor=north] at (\x,0.5) {\t};
+}
+\draw[flow] (13.25,1.0)--(13.65,1.0); \draw[flow] (15.15,1.0)--(15.55,1.0);
+\node[sm,anchor=north] at (14.4,-0.3) {filled: open; with enough samples the search ends\\ in the middle state, which names the groups};
+
+% ================================================================== (c) the outcome against the sample size
+\node[title] at (17.55,5.6) {(c)};
+\node[lab] at (20.4,5.15) {outcome against the sample size};
+\begin{scope}[shift={(18.5,1.15)}]
+  \draw[ax] (0,0)--(4.3,0); \draw[ax] (0,0)--(0,3.1);
+  \node[sm,anchor=north] at (2.15,-0.12) {$x=N/[m\ln(E/m)]$};
+  \node[sm,rotate=90,anchor=south] at (-0.32,1.4) {recall $R$};
+  \draw[black!75,line width=0.5pt] (-0.07,2.6)--(0,2.6); \node[sm,anchor=east] at (-0.1,2.6) {1};
+  \node[sm,anchor=east] at (-0.1,0) {0};
+  \draw[chi,line width=1pt] (0.1,0.03)--(0.5,0.03) .. controls (1.6,0.03) and (1.5,2.6) .. (2.6,2.6)--(4.0,2.6);
+  % x_c: where half of the true groups are kept
+  \draw[chi,dotted,line width=0.55pt] (0,1.3)--(1.56,1.3); \node[sm,anchor=east] at (-0.1,1.3) {$\frac12$};
+  \draw[chi,dashed,line width=0.55pt] (1.56,0)--(1.56,2.85); \node[sm,anchor=south] at (1.56,2.88) {$x_c$};
+  \fill[chi] (1.56,1.3) circle (0.05);
+  \node[sm,anchor=west,align=left] at (2.25,2.05) {exactly the\\ true groups};
+  \node[sm,anchor=west,align=left] at (0.12,0.42) {all gates\\ closed};
+\end{scope}
+\node[sm,anchor=north] at (20.5,-0.3) {recall $R$: the fraction of the true groups kept;\\ threshold $x_c$: the $x$ at which $R=1/2$};
+\end{tikzpicture}
+\end{document}

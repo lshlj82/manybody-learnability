@@ -1,0 +1,79 @@
+% Guide figure (single column, drawn at print size: 86 mm wide).
+% Compile: pdflatex fig_guide.tex  (standalone; docs/figures/fig_guide.tex)
+% (a) the measurement: a teacher with hidden groups, two equally expressive learners, the samples each needs;
+% (b) the synthesis: the samples a pairwise network needs relative to k-body units, against where the structure sits
+% in the data.
+\documentclass[border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{txfonts}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{cup}{HTML}{C4572B}\definecolor{cdown}{HTML}{2A63B8}\definecolor{cgrp}{HTML}{2E9C83}
+\definecolor{cunit}{HTML}{14213D}\definecolor{cpw}{HTML}{C4572B}
+\tikzset{
+  spin/.style={circle,draw,line width=0.5pt,minimum size=2.6mm,inner sep=0pt},
+  nd/.style={circle,fill=black!60,minimum size=1.5mm,inner sep=0pt},
+  lab/.style={font=\scriptsize,inner sep=0pt,align=left},
+  ttl/.style={font=\footnotesize,inner sep=0pt},
+  ax/.style={-{Stealth[length=1.5mm]},line width=0.5pt,black!75},
+  flow/.style={-{Stealth[length=1.8mm]},line width=0.7pt,black!55},
+}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\useasboundingbox (0,-3) rectangle (86,48);
+% ------------------------------------------------------------------ (a)
+\node[ttl,anchor=north west] at (0,48) {(a)};
+% teacher: spins with hidden groups
+\begin{scope}[shift={(3,41)}]
+  \foreach \i/\x/\y in {0/0/0,1/1/0,2/2/0,3/3/0,4/4/0,5/0/-1,6/1/-1,7/2/-1,8/3/-1,9/4/-1,10/0/-2,11/1/-2,12/2/-2,13/3/-2,14/4/-2}{
+    \pgfmathparse{int(mod(\i*7+3,5))}
+    \ifnum\pgfmathresult<2 \node[spin,draw=cup] (p\i) at (\x*4.2,\y*4.2) {};
+    \else \node[spin,draw=cdown,fill=cdown!25] (p\i) at (\x*4.2,\y*4.2) {};\fi}
+  \begin{scope}[on background layer]
+    \fill[cgrp,opacity=0.35] (p0.center)--(p6.center)--(p10.center)--cycle;
+    \fill[cgrp,opacity=0.35] (p2.center)--(p3.center)--(p8.center)--cycle;
+    \fill[cgrp,opacity=0.35] (p7.center)--(p12.center)--(p14.center)--cycle;
+  \end{scope}
+\end{scope}
+\node[lab,anchor=north west] at (1.5,29.8) {$n$ variables, $m$ hidden\\ groups of $k$};
+% two learners
+\draw[flow] (22.5,36.8)--(27,36.8);
+\begin{scope}[shift={(30,41.5)}]
+  \foreach \i/\y in {1/0,2/-2.2,3/-4.4} \node[nd] (i\i) at (0,\y) {};
+  \foreach \i/\y in {1/-0.9,2/-3.5} \node[nd,fill=cpw] (h\i) at (4.5,\y) {};
+  \node[nd] (o) at (9,-2.2) {};
+  \foreach \i in {1,2,3} \foreach \j in {1,2} \draw[black!40,line width=0.3pt] (i\i)--(h\j);
+  \foreach \j in {1,2} \draw[black!40,line width=0.3pt] (h\j)--(o);
+  \node[lab,anchor=west] at (11,-2.2) {pairwise wiring:\\ can express them};
+\end{scope}
+\begin{scope}[shift={(30,33)}]
+  \foreach \i/\y in {1/0,2/-2.2,3/-4.4} \node[nd] (j\i) at (0,\y) {};
+  \node[rectangle,fill=cunit,minimum size=2mm,inner sep=0pt] (u) at (4.5,-2.2) {};
+  \foreach \i in {1,2,3} \draw[cunit,line width=0.5pt] (j\i)--(u);
+  \node[nd] (o2) at (9,-2.2) {}; \draw[cunit,line width=0.5pt] (u)--(o2);
+  \node[lab,anchor=west] at (11,-2.2) {$k$-body units:\\ built for them};
+\end{scope}
+% the measured cost
+\begin{scope}[shift={(68,29.5)}]
+  \draw[ax] (0,0)--(17,0); \draw[ax] (0,0)--(0,14);
+  \node[lab,anchor=north] at (9,-0.8) {$\log n$};
+  \node[lab,rotate=90,anchor=south] at (-0.8,7) {$\log N^{\ast}$};
+  \draw[cpw,line width=0.9pt] (1.5,2.2)--(11,12.5); \node[lab,text=cpw,anchor=west] at (9.2,13.6) {$n^{k-1}$};
+  \draw[cunit,line width=0.9pt] (1.5,1.2)--(14.5,5.2); \node[lab,text=cunit,anchor=south] at (14.3,5.6) {$n$};
+\end{scope}
+% ------------------------------------------------------------------ (b)
+\node[ttl,anchor=north west] at (0,22.1) {(b)};
+\begin{scope}[shift={(11,4)}]
+  \draw[ax] (0,0)--(73,0); \draw[ax] (0,0)--(0,17.5);
+  \node[lab,anchor=south west] at (1.5,14.6) {samples needed: pairwise network / $k$-body units};
+  \draw[black!75,line width=0.5pt] (-0.7,0.9)--(0,0.9); \node[lab,anchor=east] at (-1,0.9) {1};
+  \draw[black!75,line width=0.5pt] (-0.7,13.2)--(0,13.2); \node[lab,anchor=east] at (-0.8,13.2) {$n^{k-2}$};
+  \draw[cgrp!70!black,line width=1.1pt] (1,0.9) .. controls (26,0.9) and (34,13) .. (56,13.2) -- (71,13.2);
+  \node[lab,anchor=south west] at (1.5,2.6) {antithesis:\\ no gain};
+  \node[lab,anchor=north east,align=right] at (71,11.6) {thesis: a gain\\ growing with $n$};
+  \node[lab,anchor=north west] at (0,-1.2) {structure on few dominant\\ directions, or with a proxy};
+  \node[lab,anchor=north east,align=right] at (73,-1.2) {hidden among many comparable\\ variables, no proxy};
+\end{scope}
+\end{tikzpicture}
+\end{document}

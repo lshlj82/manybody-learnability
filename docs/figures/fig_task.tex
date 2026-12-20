@@ -1,0 +1,63 @@
+% The learning task in outline (two columns, drawn at print size: 178 mm wide).
+% Compile: pdflatex fig_task.tex  (standalone)
+% (a) spin model, (b) oscillator model: one row of configurations, the teacher, the student and the training arrow.
+\documentclass[border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{txfonts}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{cup}{HTML}{C4572B}\definecolor{cdown}{HTML}{2A63B8}\definecolor{cgrp}{HTML}{2E9C83}
+\definecolor{cunit}{HTML}{14213D}\definecolor{cpw}{HTML}{C4572B}
+\definecolor{ctrue}{HTML}{1F9E74}\definecolor{cmlp}{HTML}{2A63B8}\definecolor{ctrain}{HTML}{E69F00}
+\tikzset{
+  spin/.style={circle,draw,line width=0.5pt,minimum size=2.6mm,inner sep=0pt},
+  nd/.style={circle,fill=black!60,minimum size=1.5mm,inner sep=0pt},
+  lab/.style={font=\scriptsize,inner sep=0pt,align=left},
+  ttl/.style={font=\footnotesize,inner sep=0pt},
+  ax/.style={-{Stealth[length=1.5mm]},line width=0.5pt,black!75},
+  flow/.style={-{Stealth[length=1.8mm]},line width=0.7pt,black!55},
+  tbox/.style={draw=ctrue!80!black,fill=ctrue!10,rounded corners=1.5pt,line width=0.5pt,align=center,font=\scriptsize,
+               minimum width=38mm,minimum height=8mm,inner sep=1.5pt},
+  sbox/.style={draw=cmlp,fill=cmlp!10,rounded corners=1.5pt,line width=0.5pt,align=center,font=\scriptsize,
+               minimum width=38mm,minimum height=6mm,inner sep=1.5pt},
+  train/.style={-{Stealth[length=1.6mm]},line width=0.6pt,ctrain!90!black,densely dashed},
+}
+% four spins in a row at height #1: #2..#5 = +1/-1
+\newcommand{\spinrow}[5]{%
+  \foreach \s/\x in {#2/3,#3/7.3,#4/11.6,#5/15.9}{
+    \ifnum\s>0 \draw[cup,line width=0.5pt] (\x,#1) circle (1.6); \draw[cup,-{Stealth[length=1.1mm]},line width=0.5pt] (\x,#1-1.05)--(\x,#1+1.15);
+    \else \draw[cdown,line width=0.5pt] (\x,#1) circle (1.6); \draw[cdown,-{Stealth[length=1.1mm]},line width=0.5pt] (\x,#1+1.05)--(\x,#1-1.15);\fi}
+  \node[lab] at (20.2,#1) {$\cdots$};}
+% four oscillators in a row at height #1: #2..#5 = phases in degrees
+\newcommand{\phaserow}[5]{%
+  \foreach \a/\x in {#2/3,#3/7.3,#4/11.6,#5/15.9}{
+    \draw[black!60,line width=0.5pt] (\x,#1) circle (1.6); \draw[cdown,-{Stealth[length=1.1mm]},line width=0.6pt] (\x,#1)--++(\a:1.6);}
+  \node[lab] at (20.2,#1) {$\cdots$};}
+% one panel of the task: #1 = row macro for the teacher, #2 = row macro for the student, #3 = teacher text,
+% #4 = training label, #5 = teacher output, #6 = student output
+\newcommand{\task}[6]{%
+  #1 #2
+  \node[tbox] (T) at (45,14.5) {#3};
+  \node[sbox] (S) at (45,3) {student: neural network};
+  \draw[flow] (22.8,14.5)--(T.west); \draw[flow] (T.east)--++(4,0) node[right,lab,inner sep=1pt,text=black] {#5};
+  \draw[flow] (22.8,3)--(S.west); \draw[flow] (S.east)--++(4,0) node[right,lab,inner sep=1pt,text=black] {#6};
+  \draw[train] (T.south)--(S.north) node[midway,right=1.5pt,lab,text=ctrain!60!black] {#4};}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\useasboundingbox (0,-1.5) rectangle (178,25.5);
+% ------------------------------------------------------------------ (a) spin model
+\begin{scope}[shift={(0,0)}]
+  \node[ttl,anchor=north west] at (0,25) {(a) spin model};
+  \task{\spinrow{14.5}{-1}{1}{1}{-1}}{\spinrow{3}{1}{-1}{-1}{1}}
+        {teacher: energy $y$ from\\ couplings on hidden groups}{$N$ pairs $(\bm\sigma,y)$}{$y$}{prediction $\hat y$}
+\end{scope}
+% ------------------------------------------------------------------ (b) oscillator model
+\begin{scope}[shift={(92,0)}]
+  \node[ttl,anchor=north west] at (0,25) {(b) oscillator model};
+  \task{\phaserow{14.5}{10}{35}{200}{95}}{\phaserow{3}{250}{60}{135}{320}}
+        {teacher: drift $\bm\omega-\nabla V$,\\ potential $V$ on hidden triangles}{$N$ snapshots $\bm\theta$}{drift}{predicted drift}
+\end{scope}
+\end{tikzpicture}
+\end{document}

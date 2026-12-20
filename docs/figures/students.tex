@@ -1,0 +1,99 @@
+% From the teacher to the students: what a node, an input, a k-body unit, and a gate are in the planted models,
+% against the relational-graph layers of the image classifier.
+% Compile: pdflatex students.tex  (standalone; docs/figures/students.tex)
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{txfonts}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds,decorations.pathreplacing}
+\definecolor{ctrue}{HTML}{1F9E74}\definecolor{cfalse}{HTML}{D9472B}\definecolor{chi}{HTML}{14213D}
+\definecolor{cmlp}{HTML}{2A63B8}\definecolor{cgrp}{HTML}{E69F00}
+\tikzset{
+  lab/.style={font=\footnotesize,inner sep=0pt,align=center},
+  sm/.style={font=\scriptsize,inner sep=0pt,align=center},
+  title/.style={anchor=west,font=\normalsize,inner sep=0pt},
+  spin/.style={circle,draw=black!70,line width=0.5pt,fill=white,minimum size=4.2mm,inner sep=0pt,font=\scriptsize},
+  inp/.style={circle,draw=black!70,line width=0.5pt,fill=white,minimum size=4.2mm,inner sep=0pt,font=\scriptsize},
+  unit/.style={rectangle,draw=black!70,line width=0.5pt,fill=black!8,minimum size=4.0mm,inner sep=0pt,font=\scriptsize},
+  gate/.style={circle,draw=black!70,line width=0.5pt,minimum size=4.0mm,inner sep=0pt,font=\scriptsize},
+  hid/.style={circle,draw=cmlp!80,line width=0.4pt,fill=cmlp!15,minimum size=2.4mm,inner sep=0pt},
+  neu/.style={circle,draw=black!60,line width=0.4pt,fill=white,minimum size=1.9mm,inner sep=0pt},
+  ax/.style={-{Stealth[length=1.8mm]},line width=0.5pt,black!75},
+  flow/.style={-{Stealth[length=1.6mm]},line width=0.5pt,black!60},
+  brace/.style={decorate,decoration={brace,amplitude=3pt,raise=1pt},line width=0.45pt,black!70},
+}
+\begin{document}
+\begin{tikzpicture}
+% ============================================================ (a) the teacher
+\node[title] at (-0.2,4.75) {(a)};
+\node[lab,anchor=west] at (0.25,4.75) {teacher: 6 spins, 2 hidden groups};
+\coordinate (p1) at (0.35,3.55); \coordinate (p2) at (1.35,4.05); \coordinate (p3) at (1.05,2.75);
+\coordinate (p4) at (2.05,2.35); \coordinate (p5) at (2.85,3.15); \coordinate (p6) at (2.55,1.45);
+\begin{scope}[on background layer]
+  \fill[ctrue!18] (p1)--(p2)--(p3)--cycle; \fill[ctrue!18] (p4)--(p5)--(p6)--cycle;
+  \foreach \a/\b in {1/2,2/3,3/1,4/5,5/6,6/4} \draw[ctrue!70,line width=0.5pt] (p\a)--(p\b);
+\end{scope}
+\foreach \k in {1,...,6} \node[spin] (t\k) at (p\k) {$\sigma_{\k}$};
+\node[lab,anchor=north] at (1.55,0.95) {$E(\bm\sigma)=J_1\sigma_1\sigma_2\sigma_3+J_2\sigma_4\sigma_5\sigma_6$};
+\node[sm,anchor=north] at (1.55,0.45) {node $=$ variable (a spin; for oscillators, a phase)};
+% ------------------------------------------------------------ arrow to the student
+\draw[ax,line width=0.8pt] (3.35,2.75)--(4.25,2.75);
+\node[sm,anchor=south] at (3.8,2.85) {one input\\per node};
+% ============================================================ (b) the student
+\node[title] at (4.4,4.75) {(b)};
+\node[lab,anchor=west] at (4.95,4.75) {student: gated search and pairwise MLP};
+\foreach \k/\y in {1/4.0,2/3.45,3/2.9,4/2.35,5/1.8,6/1.25} \node[inp] (x\k) at (4.9,\y) {$\sigma_{\k}$};
+\node[sm,anchor=north] at (4.9,0.95) {inputs};
+% candidate product units, one hidden neuron each, and their gates
+\foreach \r/\y/\a/\b/\c/\col/\gf in {1/4.15/1/2/3/ctrue/ctrue!45,2/3.5/1/2/4/black!45/black!12,3/2.85/4/5/6/ctrue/ctrue!45}{
+  \node[unit] (u\r) at (6.85,\y) {$\times$};
+  \node[gate,fill=\gf] (g\r) at (7.85,\y) {$z$};
+  \draw[black!60,line width=0.5pt] (u\r)--(g\r);
+  \foreach \m in {\a,\b,\c} \draw[\col,line width=0.55pt] (x\m.east)--(u\r.west);
+  \node[sm,anchor=south] at (6.85,\y+0.22) {$\{\a,\b,\c\}$};
+}
+\node[sm] at (7.35,2.38) {$\vdots$};
+% pairwise MLP
+\node[draw=cmlp!70,rounded corners=2pt,line width=0.5pt,minimum width=1.55cm,minimum height=0.95cm] (mlp) at (7.2,0.85) {};
+\foreach \i/\x/\y in {1/6.75/1.12,2/6.75/0.58,3/7.2/1.12,4/7.2/0.58,5/7.65/1.12,6/7.65/0.58} \node[hid] (h\i) at (\x,\y) {};
+\foreach \a in {1,2} \foreach \b in {3,4} \draw[cmlp!60,line width=0.3pt] (h\a)--(h\b);
+\foreach \a in {3,4} \foreach \b in {5,6} \draw[cmlp!60,line width=0.3pt] (h\a)--(h\b);
+\foreach \m in {1,...,6} \foreach \h in {1,2} \draw[cmlp!35,line width=0.3pt] (x\m.east)--(h\h);
+\node[sm,anchor=north] at (7.2,0.3) {pairwise MLP: every hidden neuron\\reads all inputs};
+% output
+\node[gate,fill=white] (sum) at (9.05,2.55) {$+$};
+\foreach \r in {1,2,3} \draw[flow] (g\r.east)--(sum);
+\draw[flow] (mlp.east)--(sum);
+\draw[flow] (sum.east)--++(0.5,0) node[right,lab] {$\hat E$};
+% annotations
+\node[sm,anchor=west,align=left] at (9.35,4.15) {a $k$-body unit: one hidden\\neuron that reads $k$ inputs};
+\draw[black!50,line width=0.4pt,densely dotted] (9.33,4.15)--(7.1,4.15);
+\node[sm,anchor=west,align=left] at (9.35,3.45) {a gate: multiplies the output\\of one unit; closed, the\\candidate group drops out};
+\draw[black!50,line width=0.4pt,densely dotted] (9.33,3.5)--(8.1,3.5);
+\node[sm,anchor=west,align=left] at (9.35,1.75) {one unit for each candidate\\group: $\binom{6}{3}=20$ in all};
+\node[sm,anchor=west,align=left] at (9.35,0.85) {units on the true groups: a block\\of four products per true group,\\no gates};
+\node[sm,anchor=north west,align=left] at (4.45,-0.45) {$\hat E=\sum_h z_h\,w_h\prod_{a\in h}\sigma_a+\mathrm{MLP}(\bm\sigma)$,\quad
+  loss $=$ error $+\ \lambda\times$ (expected number of open gates)};
+% ============================================================ (c) images, for contrast
+\begin{scope}[xshift=1.15cm]
+\draw[black!25,line width=0.5pt] (11.55,0.1)--(11.55,4.9);
+\node[title] at (11.7,4.75) {(c)};
+\node[lab,anchor=west] at (12.2,4.75) {images (Sec.~II), for contrast};
+\node[sm] at (12.65,4.2) {layer $r$}; \node[sm] at (15.25,4.2) {layer $r+1$};
+\foreach \nm/\x/\y in {j/12.65/3.35,k/12.65/1.95,i/15.25/2.65}{
+  \node[draw=black!60,rounded corners=2pt,line width=0.5pt,fill=cgrp!12,minimum width=0.62cm,minimum height=1.0cm] (n\nm) at (\x,\y) {};
+  \foreach \q/\dy in {1/0.3,2/0.1,3/-0.1,4/-0.3} \node[neu] at (\x,\y+\dy) {};
+}
+\node[sm,anchor=east] at (12.25,3.35) {node $j$};
+\node[sm,anchor=east] at (12.25,1.95) {node $k$};
+\node[sm,anchor=west] at (15.65,2.65) {node $i$};
+\node[draw=black!60,circle,line width=0.5pt,fill=white,minimum size=4.0mm,inner sep=0pt,font=\scriptsize] (od) at (13.65,2.65) {$\odot$};
+\node[gate,fill=black!12] (gi) at (14.35,2.65) {$z$};
+\draw[black!60,line width=0.5pt] (nj.east)--(od); \draw[black!60,line width=0.5pt] (nk.east)--(od);
+\draw[black!60,line width=0.5pt] (od)--(gi); \draw[flow] (gi)--(ni.west);
+\draw[black!35,line width=0.5pt,dashed] (nj.north east) to[bend left=18] node[above,sm,black!70] {$W_{ij}$} (ni.north west);
+\node[sm,anchor=north,align=center] at (13.95,1.2) {node $=$ block of $W/64$ hidden neurons;\\$T_{ijk}(\mathbf x_j\odot\mathbf x_k)$ multiplies\\two nodes neuron by neuron,\\between hidden layers};
+\end{scope}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,137 @@
+% Three-body (two-sender) input of the CIFAR-10 relational-graph MLP, the main experiments and the pre-registered
+% tests (HO.SENDERS 2); the three-sender version is cifar_threebody.tex.
+% full version (twosender): the label of the missing edge stands clear of the nodes, with a leader to the dashed line.
+% Compile: pdflatex twosender.tex  (standalone)
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{txfonts}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,backgrounds}
+\definecolor{cj}{HTML}{D9472B}\definecolor{ck}{HTML}{E08A00}\definecolor{cl}{HTML}{1F9E74}
+\definecolor{ci}{HTML}{2A63B8}\definecolor{cpw}{HTML}{7A7A7A}\definecolor{chb}{HTML}{8A1F55}
+\tikzset{
+  box/.style={draw,rounded corners=2pt,align=center,font=\footnotesize,inner sep=3pt,minimum height=11mm},
+  rel/.style={box,fill=chb!8,draw=chb!70,line width=0.7pt},
+  flow/.style={-{Stealth[length=2.2mm]},line width=0.8pt,black!70},
+  title/.style={anchor=west,font=\normalsize,inner sep=0pt},
+  nd/.style={circle,draw,line width=0.7pt,fill=white,minimum size=5mm,inner sep=0pt,font=\scriptsize},
+  ed/.style={black!45,line width=0.5pt},
+  cell/.style={draw=black!40,line width=0.3pt,minimum width=3.2mm,minimum height=3.2mm,inner sep=0pt},
+}
+% a column of d cells (a node's block of neurons): #1 position, #2 color, #3 name, #4 shading seed
+\newcommand{\block}[4]{%
+  \begin{scope}[shift={#1}]
+    \foreach \c [evaluate=\c as \v using {int(mod(37*\c+#4*13,70)+15)}] in {0,...,7}
+      \node[cell,fill=#2!\v] (#3\c) at (0,-0.32*\c) {};
+  \end{scope}}
+\begin{document}
+\begin{tikzpicture}
+
+% ------------------------------------------------------------------ (a) the network
+\node[title] at (-0.2,2.25) {(a)};
+% image: three stacked color planes
+\foreach \p/\col [count=\q] in {2/blue,1/green!70!black,0/red} {
+  \begin{scope}[shift={(0.12*\p,0.12*\p)}]
+    \foreach \x in {0,...,5} \foreach \y in {0,...,5} {
+      \pgfmathsetmacro{\s}{int(mod(17*\x+29*\y+11*\q,55)+20)}
+      \fill[\col!\s] (0.22*\x,0.22*\y) rectangle +(0.22,0.22);}
+    \draw[black!60,line width=0.4pt] (0,0) rectangle (1.32,1.32);
+  \end{scope}}
+\node[font=\scriptsize,align=center,anchor=north] at (0.78,-0.05) {image\\$3\times32\times32$};
+\node[box,fill=black!4] (stem) at (3.55,0.75) {flatten: 3{,}072\\linear $\to$ 512\\BN, ReLU};
+\node[rel] (r1) at (6.35,0.75) {relational\\layer 1\\$512\to W$};
+\node[rel] (r2) at (8.55,0.75) {relational\\layer 2\\$W\to W$};
+\node[rel] (r3) at (10.75,0.75) {relational\\layer 3\\$W\to W$};
+\node[box,fill=black!4] (head) at (13.0,0.75) {linear\\$\to$ 10 classes};
+\draw[flow] (1.75,0.75) -- (stem); \draw[flow] (stem) -- (r1); \draw[flow] (r1) -- (r2);
+\draw[flow] (r2) -- (r3); \draw[flow] (r3) -- (head);
+\node[font=\scriptsize,align=left,anchor=north west,text width=7.6cm] at (5.3,-0.15)
+  {each relational layer: 64 nodes, a node = a block of neurons (8 of the 512 in layer 1, $W/64$ in the
+   others; $W$ set by FLOPs matching); pairwise messages along the graph's edges \emph{plus} the three-body term.
+   Pixels never enter it directly.};
+
+% ------------------------------------------------------------------ (b) one message
+\node[title] at (-0.2,-1.75) {(b)};
+% neighborhood glyph: i with neighbors; j, k adjacent (a triangle with i)
+\begin{scope}[shift={(1.25,-4.35)}]
+  \begin{scope}[on background layer]
+    \fill[chb!12] (0,0) -- (90:1.15) -- (30:1.15) -- cycle;
+  \end{scope}
+  \node[nd,fill=ci!25,draw=ci] (I) at (0,0) {$i$};
+  \node[nd,draw=cj] (J) at (90:1.15) {$j$};
+  \node[nd,draw=ck] (K) at (30:1.15) {$k$};
+  \node[nd] (P) at (150:1.2) {}; \node[nd] (Q) at (210:1.2) {}; \node[nd] (R) at (270:1.2) {}; \node[nd] (S) at (330:1.2) {};
+  \foreach \a in {P,Q,R,S} \draw[ed] (I) -- (\a);
+  \draw[chb,line width=1.1pt] (I) -- (J) -- (K) -- (I);
+  \draw[ed] (Q) -- (R);
+  \node[font=\scriptsize,align=center,anchor=north] at (0,-1.6)
+    {$j,k$: neighbors of $i$ that are\\adjacent ($\{i,j,k\}$ a triangle)};
+\end{scope}
+% sender blocks
+\block{(4.5,-2.45)}{cj}{xj}{1}
+\block{(5.3,-2.45)}{ck}{xk}{2}
+\node[font=\footnotesize,text=cj] at (4.5,-2.1) {$\mathbf{x}_j$};
+\node[font=\footnotesize,text=ck] at (5.3,-2.1) {$\mathbf{x}_k$};
+\node[font=\footnotesize] at (4.9,-3.41) {$\odot$};
+% highlight one neuron position c across the three blocks
+\draw[black,line width=0.8pt,rounded corners=1pt] ($(xj3.north west)+(-0.06,0.05)$) rectangle ($(xk3.south east)+(0.06,-0.05)$);
+\node[font=\scriptsize,anchor=east] at ($(xj3.west)+(-0.1,0)$) {neuron $c$};
+% product block
+\block{(7.0,-2.45)}{chb}{pr}{4}
+\node[font=\footnotesize,text=chb,align=center] at (7.0,-2.1) {product};
+\draw[flow,shorten <=2pt,shorten >=2pt] ($(xk3.east)+(0.1,0)$) -- ($(pr3.west)+(-0.05,0)$);
+\node[font=\scriptsize,align=left,anchor=north west] at (3.75,-5.1)
+  {$(x_j\odot x_k)_c=x_{j,c}\,x_{k,c}$:\\the $c$-th neurons of the two\\blocks, multiplied
+   (after ReLU,\\both $\ge0$: large only if both\\are active together)};
+% weight block T_ijkl
+\begin{scope}[shift={(8.15,-2.29)}]
+  \foreach \r in {0,...,7} \foreach \c in {0,...,7} {
+    \pgfmathsetmacro{\s}{int(mod(23*\r+41*\c,60)+10)}
+    \fill[black!\s] (0.22*\c,-0.32*\r) rectangle +(0.22,-0.32);}
+  \draw[black!60] (0,0) rectangle (1.76,-2.56);
+  \node[font=\footnotesize,anchor=north] at (0.88,-2.62) {$T_{ijk}$};
+\end{scope}
+\draw[flow] (7.32,-3.41) -- (8.08,-3.41);
+% output block of i and pairwise term
+\block{(10.75,-2.45)}{ci}{yi}{5}
+\node[font=\footnotesize,text=ci] at (10.75,-2.1) {$\mathbf{y}_i$};
+\draw[flow] (10.0,-3.41) -- (10.53,-3.41);
+\node[font=\scriptsize,align=center,anchor=north] at (9.03,-5.3) {learned block:\\products $\to$ node $i$};
+\node[font=\footnotesize,align=left,anchor=west] (sum) at (11.25,-3.41)
+  {$\mathbf{x}_i'=\mathrm{ReLU}\,\mathrm{BN}\Bigl(\,\underbrace{\textstyle\sum_{j}W_{ij}\mathbf{x}_j}_{\text{pairwise}}$\\[1mm]
+   $\qquad+\underbrace{\textstyle\sum_{(i;j,k)}T_{ijk}(\mathbf{x}_j\odot\mathbf{x}_k)}_{\text{three-body}}\Bigr)$};
+\node[font=\scriptsize,align=left,anchor=north west,text width=4.6cm] at (11.25,-4.75)
+  {four such messages per node, behind a gate that starts at zero; the receiver $i$ and its two senders make
+   the three bodies.};
+
+% ------------------------------------------------------------------ (c) placements
+\node[title] at (-0.2,-7.35) {(c)};
+\newcommand{\glyph}[3]{% #1 shift, #2 = 1 closed / 2 open / 3 random, #3 label
+  \begin{scope}[shift={#1}]
+    \node[nd,fill=ci!25,draw=ci] (gi) at (0,0) {$i$};
+    \foreach \a/\n in {90/a,150/b,210/c,270/d,330/e,30/f} \node[nd] (g\n) at (\a:1.0) {};
+    \foreach \n in {a,b,c,d,e,f} \draw[ed] (gi) -- (g\n);
+    \draw[ed] (ga) -- (gb); \draw[ed] (gd) -- (ge);
+    \ifnum#2=1
+      \node[nd,draw=cj] at (ga) {}; \node[nd,draw=ck] at (gb) {};
+      \draw[chb,line width=1.1pt] (gi) -- (ga) -- (gb) -- (gi);
+    \fi
+    \ifnum#2=2
+      \node[nd,draw=cj] at (ga) {}; \node[nd,draw=ck] at (gc) {};
+      \draw[chb,line width=1.1pt] (gi) -- (ga); \draw[chb,line width=1.1pt] (gi) -- (gc);
+      \draw[chb,line width=0.9pt,dashed] (ga) -- (gc);
+      \node[font=\scriptsize,text=chb,anchor=east,inner sep=1.5pt] (miss) at (-1.45,0.0) {missing edge};
+      \draw[chb,line width=0.4pt,-{Stealth[length=3pt]}] (miss.east) -- ($(ga)!0.56!(gc)+(-0.03,0)$);
+    \fi
+    \ifnum#2=3
+      \node[nd,draw=cj] at (2.0,0.55) {}; \node[nd,draw=ck] at (1.9,-0.75) {};
+      \node[font=\scriptsize,align=left,anchor=west] at (2.3,-0.1) {not\\neighbors\\of $i$};
+    \fi
+    \node[font=\scriptsize,align=center,anchor=north] at (0.4,-1.35) {#3};
+  \end{scope}}
+\glyph{(1.3,-8.95)}{1}{triangles: two neighbors of $i$\\that are adjacent (a triangle with $i$)}
+\glyph{(6.3,-8.95)}{2}{open wedges: two neighbors of $i$\\that are not adjacent}
+\glyph{(11.3,-8.95)}{3}{random: any two other nodes\\(not necessarily neighbors)}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the paper."
+title: "Necessity of Higher-Order Interactions as a Question of Learnability: code and data"
+authors:
+  - family-names: Lee
+    given-names: Sang Hoon
+    affiliation: "Department of Physics, Gyeongsang National University"
+repository-code: "https://github.com/lshlj82/manybody-learnability"
+license: MIT
+preferred-citation:
+  type: unpublished
+  title: "Necessity of Higher-Order Interactions as a Question of Learnability"
+  authors:
+    - family-names: Lee
+      given-names: Sang Hoon
+  year: 2026

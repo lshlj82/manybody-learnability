@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hidden triples, learning the energy</title>
+<meta name="description" content="Interactive demo: a spin model with hidden three-spin couplings, and three neural networks that try to learn its energy from samples: a pairwise MLP, units on the true triples, and a gated search over every triple.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<!-- theme-toggle:start -->
+<script>
+(function(){
+  var KEY='lshlj82-demo-theme', root=document.documentElement, Q='(prefers-color-scheme: dark)';
+  var sys=window.matchMedia?window.matchMedia(Q):null;
+  function saved(){try{var v=localStorage.getItem(KEY);return v==='light'||v==='dark'?v:null}catch(e){return null}}
+  function effective(){return saved()||(sys&&sys.matches?'dark':'light')}
+  function apply(){root.setAttribute('data-theme',effective());root.style.colorScheme=effective()}
+  apply();
+  if(sys){var onSys=function(){if(!saved()){apply();notify()}};sys.addEventListener?sys.addEventListener('change',onSys):sys.addListener(onSys)}
+  function notify(){window.dispatchEvent(new CustomEvent('themechange',{detail:{theme:effective()}}))}
+  function label(b){var d=effective()==='dark';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title=d?'Light mode':'Dark mode'}
+  function mount(){
+    if(document.getElementById('theme-toggle'))return;
+    var b=document.createElement('button');b.id='theme-toggle';b.type='button';
+    b.innerHTML='<svg class="tt-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="tt-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z"/></svg>';
+    label(b);
+    b.addEventListener('click',function(){var next=effective()==='dark'?'light':'dark';try{localStorage.setItem(KEY,next)}catch(e){}apply();label(b);notify()});
+    document.body.appendChild(b);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
+<style>
+#theme-toggle{position:absolute;z-index:2147483000;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 12px);
+  width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:rgba(255,255,255,.88);color:#1d2633;border:1px solid rgba(20,30,45,.16);box-shadow:0 2px 10px rgba(10,20,35,.14)}
+#theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#theme-toggle .tt-moon{fill:currentColor;stroke:none}
+#theme-toggle .tt-sun{display:none}
+:root[data-theme="dark"] #theme-toggle{background:rgba(22,28,38,.88);color:#e8eef6;border-color:rgba(255,255,255,.16)}
+:root[data-theme="dark"] #theme-toggle .tt-sun{display:block}
+:root[data-theme="dark"] #theme-toggle .tt-moon{display:none}
+@media print{#theme-toggle{display:none}}
+</style>
+<!-- theme-toggle:end -->
+<style>
+:root{
+  --paper:#F1F3EF; --panel:#FAFBF8; --ink:#1D2B34; --ink2:#56646C; --line:#CDD5D3;
+  --pos:#2F6FB5; --neg:#C8465E; --glow:#EFA91F;
+  --up:#C4572B; --down:#2A63B8; --grp:#2E9C83; --unit:#E08A00; --pw:#7A7A7A; --gate:#14213D;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#131B20; --panel:#1A242A; --ink:#E3E9E7; --ink2:#98A6AC; --line:#2F3C43;
+    --pos:#6FA8F0; --neg:#F07C92; --glow:#F6C451;
+    --up:#F08A5C; --down:#6FA8F0; --grp:#4CC3A6; --unit:#F2B04A; --pw:#A3ADB3; --gate:#C9D3E3;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#131B20; --panel:#1A242A; --ink:#E3E9E7; --ink2:#98A6AC; --line:#2F3C43;
+  --pos:#6FA8F0; --neg:#F07C92; --glow:#F6C451;
+  --up:#F08A5C; --down:#6FA8F0; --grp:#4CC3A6; --unit:#F2B04A; --pw:#A3ADB3; --gate:#C9D3E3;
+  color-scheme:dark;
+}
+:root{box-sizing:border-box}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px}
+a{color:var(--pos)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pos);outline-offset:2px}
+.hero{padding:44px 0 26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+h1{font-size:clamp(30px,4.4vw,52px);line-height:1.02;letter-spacing:-0.025em;font-weight:700;margin:0 0 14px;max-width:17ch}
+.lede{max-width:66ch;color:var(--ink2);margin:0;font-size:17px}
+.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:22px;align-items:start;padding-bottom:56px}
+.controls{position:sticky;top:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 16px 16px;max-height:calc(100vh - 28px);overflow:auto}
+.group{padding:12px 0 14px;border-bottom:1px solid var(--line)}
+.group:last-of-type{border-bottom:0}
+.group h2{font-size:15px;font-weight:700;margin:0 0 10px}
+.ctl{display:block;margin:10px 0 0}
+.ctl>span{display:flex;justify-content:space-between;font-size:14px;color:var(--ink2)}
+.ctl output{color:var(--ink);font-weight:600}
+.ctl small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.35;margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--ink);margin:6px 0 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;background:transparent;border:0;padding:7px 8px;font-size:14px;cursor:pointer;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel);font-weight:600}
+.btnrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--panel);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.status{font-size:13px;color:var(--ink2);margin-top:10px;min-height:1.4em}
+.stats{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:13.5px}
+.stats dt{color:var(--ink2)}
+.stats dd{margin:0;text-align:right;font-weight:600}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}
+.chk i{width:18px;height:3px;border-radius:2px;display:inline-block}
+.stage{display:grid;gap:22px;min-width:0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.panel{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;min-width:0}
+.panel h3{margin:0;font-size:18px;letter-spacing:-0.01em}
+.panel .sub{margin:2px 0 10px;color:var(--ink2);font-size:14px;max-width:62ch}
+canvas{display:block;width:100%;touch-action:none}
+figcaption{font-size:13.5px;color:var(--ink2);margin-top:10px;line-height:1.45;max-width:72ch}
+.keyline{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:0 0 8px}
+.keyline span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px}
+.sw.box{width:12px;height:12px;border-radius:2px}
+.verdict{font-size:14px;margin:8px 0 0;line-height:1.45}
+.verdict b{color:var(--ink)}
+.notes{border-top:1px solid var(--line);padding-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.notes h3{font-size:17px;margin:0 0 6px}
+.notes p{margin:0 0 10px;font-size:15px;color:var(--ink2);max-width:62ch}
+.notes p b{color:var(--ink)}
+.eq{font-size:15px;color:var(--ink);white-space:nowrap;overflow-x:auto;padding:6px 0;font-style:italic}
+.hide{display:none!important}
+@media (max-width:1100px){.duo{grid-template-columns:minmax(0,1fr)}.notes{grid-template-columns:1fr}}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.controls{position:static;max-height:none}.hero{grid-template-columns:1fr;padding-top:26px}}
+@media (max-width:520px){.wrap{padding:0 12px}.panel{padding:14px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <h1>Hidden triples, learning the energy</h1>
+    <p class="lede" style="margin-bottom:10px">A spin model with hidden three-spin couplings, and three neural networks that try to learn its energy from samples: a pairwise multilayer perceptron, units placed on the true triples, and a search that keeps a gate on every triple and lets the data close them. Everything trains in your browser.</p>
+    <p class="lede" style="font-size:15px">Sang Hoon Lee, Department of Physics, Gyeongsang National University · companion to the paper <i>Necessity of Higher-Order Interactions as a Question of Learnability</i></p>
+  </div>
+</header>
+
+<div class="layout">
+<aside class="controls" aria-label="Controls">
+  <div class="group">
+    <h2>Teacher</h2>
+    <div class="seg" role="group" aria-label="Teacher kind">
+      <button id="tHyper" aria-pressed="true">Hypergraph</button>
+      <button id="tSimp" aria-pressed="false">Simplicial</button>
+    </div>
+    <small class="ctl" style="display:block;color:var(--ink2);font-size:12.5px;margin-top:6px">Hypergraph: triples only, invisible to any pair statistic. Simplicial: the same triples plus pairwise couplings on their three edges.</small>
+    <label class="ctl"><span>Spins, <i>n</i><output id="oN">12</output></span><input id="rN" type="range" min="8" max="20" step="1" value="12"><small>Candidate triples <i>E</i> = C(<i>n</i>, 3) = <span id="oE">220</span></small></label>
+    <label class="ctl"><span>Hidden triples, <i>m</i><output id="oM">4</output></span><input id="rM" type="range" min="1" max="6" step="1" value="4"></label>
+    <label class="ctl"><span>Training samples, <i>N</i><output id="oS">400</output></span><input id="rS" type="range" min="0" max="7" step="1" value="3"><small>Penalty per open gate 2 ln <i>E</i> / <i>N</i>; test on 3,000 fresh samples; noise 0.1 of the target's standard deviation.</small></label>
+    <div class="btnrow"><button class="btn ghost" id="bTeacher">New teacher</button><button class="btn ghost" id="bSample">Draw a sample</button></div>
+  </div>
+  <div class="group">
+    <h2>Students</h2>
+    <label class="chk"><input type="checkbox" id="cPW" checked><i style="background:var(--pw)"></i>Pairwise MLP (2 hidden layers)</label>
+    <label class="chk"><input type="checkbox" id="cOR" checked><i style="background:var(--unit)"></i>Units on the true triples</label>
+    <label class="chk"><input type="checkbox" id="cGA" checked><i style="background:var(--gate)"></i>Gated search over all triples</label>
+    <label class="ctl"><span>Hidden width<output id="oW">32</output></span><input id="rW" type="range" min="8" max="96" step="8" value="32"><small>All three share the same MLP on the spins; the pairwise student has 4× its parameters, as in the paper.</small></label>
+    <label class="ctl"><span>Training steps<output id="oT">2000</output></span><input id="rT" type="range" min="500" max="6000" step="500" value="2000"></label>
+    <label class="ctl"><span>Learning rate<output id="oL">0.003</output></span><input id="rL" type="range" min="0.0005" max="0.01" step="0.0005" value="0.003"></label>
+    <div class="btnrow"><button class="btn" id="bTrain">Train</button><button class="btn ghost" id="bStop">Pause</button></div>
+    <div class="status" id="status">Ready.</div>
+  </div>
+  <div class="group">
+    <h2>This teacher</h2>
+    <dl class="stats">
+      <dt>Hidden triples</dt><dd id="sTrip">—</dd>
+      <dt>Pairwise couplings</dt><dd id="sPairs">—</dd>
+      <dt>Var of the target</dt><dd id="sVar">—</dd>
+      <dt>Noise floor (FVU)</dt><dd id="sFloor">—</dd>
+      <dt>Information unit <i>m</i> ln(<i>E</i>/<i>m</i>)</dt><dd id="sUnit">—</dd>
+    </dl>
+  </div>
+</aside>
+
+<main class="stage">
+  <figure class="panel">
+    <h3>The teacher and what the search keeps</h3>
+    <p class="sub">Spins on a circle; shaded triangles are the hidden triples whose product enters the energy. Dark outlines are the triples the gated search currently keeps (hover a spin to see its triples). Draw a sample to see a configuration and its energy.</p>
+    <p class="verdict" id="teacherLine" style="margin:0 0 6px"></p>
+    <canvas id="cvTeacher" height="520"></canvas>
+    <figcaption id="capTeacher">Nothing in a pair statistic reveals the hypergraph teacher's triples: every pair of spins is uncorrelated. The energy is the sum of the products of the three spins of each triple, times a coupling of random sign.</figcaption>
+  </figure>
+  <figure class="panel">
+    <h3>From the spins to the whole network</h3>
+    <p class="sub">The student end to end, with its current weights: the spins of the drawn sample on the left, the three-spin units (squares) that read three spins each and feed the output directly, and the MLP on the spins with its two hidden layers. Blue lines are positive weights, red negative; the stronger the weight the darker the line; filled circles are active neurons. Choose which student to show.</p>
+    <div class="keyline" style="align-items:center">
+      <span class="seg" role="group" aria-label="Student to draw" style="display:inline-flex"><button id="nPW" aria-pressed="false">pairwise MLP</button><button id="nOR" aria-pressed="false">units on the true triples</button><button id="nGA" aria-pressed="true">gated search</button></span>
+      <span id="netNote"></span>
+    </div>
+    <canvas id="cvNet" height="460"></canvas>
+    <p class="verdict" id="netLine"></p>
+    <figcaption>Every student contains the same MLP on the spins (the pairwise one with twice the width). The units bypass it: each is one product of three spins times a weight, and in the gated search that weight is multiplied by its gate, so a closed gate removes the unit. Before training the gates are half open and the drawing shows all <i>E</i> candidates faintly; train, and watch the false ones disappear.</figcaption>
+  </figure>
+  <figure class="panel">
+    <h3>Test error while training</h3>
+    <p class="sub">Fraction of variance unexplained on 3,000 held-out samples, against the training step. The dotted line is the noise floor.</p>
+    <div class="keyline"><span><i class="sw" style="background:var(--pw)"></i>pairwise MLP</span><span><i class="sw" style="background:var(--unit)"></i>units on the true triples</span><span><i class="sw" style="background:var(--gate)"></i>gated search</span></div>
+    <canvas id="cvCurve" height="380"></canvas>
+    <p class="verdict" id="verdict">Press Train.</p>
+  </figure>
+  <figure class="panel">
+    <h3>The gates</h3>
+    <p class="sub">One cell per candidate triple, in the order of the triples (1,2,3), (1,2,4), …, colored by how open its gate is at evaluation time. True triples are outlined. The search keeps a triple only if it explains more than chance would among <i>E</i> candidates.</p>
+    <canvas id="cvGates" height="300"></canvas>
+    <figcaption id="capGates">—</figcaption>
+  </figure>
+  <figure class="panel">
+    <h3>Samples needed</h3>
+    <p class="sub">Final test error of each student against the number of training samples, on this teacher. The dashed line is FVU 0.1; where a curve crosses it is that student's <i>N</i>*. On the paper's teachers, the units need about <i>n</i> samples, the search about <i>n</i> ln <i>n</i>, and the pairwise network about <i>n</i><sup>2</sup>.</p>
+    <div class="keyline"><span><i class="sw" style="background:var(--pw)"></i>pairwise MLP</span><span><i class="sw" style="background:var(--unit)"></i>units on the true triples</span><span><i class="sw" style="background:var(--gate)"></i>gated search</span><span>· open marker: did not reach 0.1</span></div>
+    <canvas id="cvSweep" height="380"></canvas>
+    <div class="btnrow"><button class="btn" id="bSweep">Run the sweep</button><span class="status" id="sweepStatus" style="margin-top:8px"></span></div>
+    <figcaption>The sweep trains the checked students at <i>N</i> = 50, 100, 200, 400, 800, 1,600 and 3,200 with the current settings (fewer steps at small <i>N</i> would not change the picture). It takes a minute or two.</figcaption>
+  </figure>
+
+  <figure class="panel">
+    <h3>How a three-body term works on images</h3>
+    <p class="sub">The paper's first experiment adds such terms to a relational-graph network on CIFAR-10. There the players are not spins but <i>node groups</i> of a hidden layer, each a block of neurons; a three-body message into group <i>i</i> multiplies the activity vectors of three other groups channel by channel and maps the product to <i>i</i> through a learned block. Choose which three groups send, and resample their activities.</p>
+    <div class="keyline" style="align-items:center">
+      <span>Senders:</span>
+      <span class="seg" role="group" aria-label="Which three senders" style="display:inline-flex"><button id="sTri" aria-pressed="true">triangle</button><button id="sWedge" aria-pressed="false">open wedge</button><button id="sRand" aria-pressed="false">random</button></span>
+      <button class="btn ghost" id="bAct" style="padding:5px 10px">New activities</button>
+      <label style="display:inline-flex;align-items:center;gap:8px">gate <input id="rGate" type="range" min="0" max="1" step="0.05" value="1" style="width:110px;margin:0"><output id="oGate">1.00</output></label>
+    </div>
+    <canvas id="cvImage" height="360"></canvas>
+    <figcaption id="capImage">On CIFAR-10 the pre-registered test of the paper found no difference: terms on the graph's triangles, on open wedges and on random triples all changed the error by at most a few tenths of a point, and a network allowed to keep any of the 41,664 candidate triples behind gates like the ones above kept none. The trained pairwise networks nevertheless carry three-body structure (about a sixth of their output variance), which they learn by themselves because it sits on a few dominant directions of image space. The spin teachers on this page are the case where the structure hides among many directions of equal weight, and the same units are worth a power of the system size.</figcaption>
+  </figure>
+
+  <figure class="panel">
+    <h3>The whole image network, layer by layer</h3>
+    <p class="sub">The network of the paper's first experiment end to end: the image, cut into 16 patches, feeds a dense layer of 512 units that form 64 node groups; three relational-graph layers follow, each with the same graph of mean degree 8 (the faint lines, one layer to the next), and a dense classifier reads out the 10 classes. The three-body terms (colored lines, with the unit as a small square) are placed in every hidden layer, two per node; the gate slider of the panel above scales them, and at zero the network is the pairwise one.</p>
+    <div class="keyline" style="align-items:center">
+      <span>Terms in:</span>
+      <span class="seg" role="group" aria-label="Layers with three-body terms" style="display:inline-flex"><button id="lAll" aria-pressed="true">all three layers</button><button id="l1" aria-pressed="false">layer 1 only</button><button id="l3" aria-pressed="false">layer 3 only</button></span>
+      <span id="imgNetNote"></span>
+    </div>
+    <canvas id="cvImgNet" height="440"></canvas>
+    <figcaption id="capImgNet">—</figcaption>
+  </figure>
+
+  <section class="notes">
+    <div>
+      <h3>Reading the demo</h3>
+      <p>The <b>teacher</b> is a spin model: <i>n</i> spins σ<sub>a</sub> = ±1 drawn uniformly, <i>m</i> hidden triples <i>g</i> = (<i>a</i>, <i>b</i>, <i>c</i>) with couplings <i>J</i><sub>g</sub> = ±1/√<i>m</i>, and the target</p>
+      <p class="eq">E(σ) = Σ<sub>g</sub> J<sub>g</sub> σ<sub>a</sub>σ<sub>b</sub>σ<sub>c</sub> [+ Σ<sub>(a,b)</sub> K<sub>ab</sub> σ<sub>a</sub>σ<sub>b</sub>] + noise.</p>
+      <p>With triples only, ⟨E σ<sub>a</sub>σ<sub>b</sub>⟩ = 0 for every pair: the groups leave no pairwise trace. The simplicial teacher adds couplings on the three edges of each triple, so the triples become triangles of a graph that pair statistics can see.</p>
+      <p>The <b>students</b> all contain the same two-hidden-layer MLP on the spins. The pairwise student is that MLP, with four times the parameters. The units student adds <i>m</i> three-spin products on the true triples with a learnable weight each. The gated search adds a product for every one of the <i>E</i> = C(<i>n</i>, 3) triples behind a hard-concrete gate, and pays a penalty of 2 ln <i>E</i> / <i>N</i> per expected open gate: a triple survives only if it lowers the error by more than the best of <i>E</i> chance candidates would.</p>
+    </div>
+    <div>
+      <h3>What to look for</h3>
+      <p><b>Expressiveness is not learnability.</b> The pairwise MLP can represent a three-spin product, yet at small <i>N</i> it learns nothing of the hypergraph teacher while the units reach the floor; raise <i>N</i> until it catches up, and compare with the simplicial teacher, where the pairwise couplings give it a foothold.</p>
+      <p><b>A threshold in samples.</b> Watch the gates: all open at the start, the false ones close within the first few hundred steps, and the true ones stay open only above a threshold in <i>N</i>, a few times the information unit <i>m</i> ln(<i>E</i>/<i>m</i>). Below it they close too, and the search is no better than the pairwise MLP.</p>
+      <p><b>The network competes with itself.</b> Near the threshold the MLP memorizes the three-spin terms on the training set, which the test error does not show but the gates do: once the MLP carries a term, the unit on it only costs penalty, and its gate closes. The paper describes this as a race between the gates and the memorization.</p>
+    </div>
+    <div>
+      <h3>Relation to the paper</h3>
+      <p>This page is a companion to <i>Necessity of Higher-Order Interactions as a Question of Learnability</i> by Sang Hoon Lee (Department of Physics, Gyeongsang National University, 2026), whose code and data are at the repository given in the paper. It reproduces the construction of Secs. III–V of the paper at toy scale: the paper uses <i>n</i> = 16–512, two-layer MLPs of width 64, Adam with early stopping, and sweeps of thousands of runs; here <i>n</i> ≤ 20 and the training is short, so the numbers are noisy and the thresholds rough.</p>
+      <p>The oscillator teachers of the paper (Kuramoto oscillators with triadic couplings, learned from snapshots of their Langevin dynamics), the Baxter–Wu lattice model, the Kolmogorov–Arnold student and the readout of the groups from the trained weights are not in the demo.</p>
+      <p>The demo was written by Claude (Anthropic) to the author's specification and checked by him; the author is responsible for its content. No external request is made except for the Schibsted Grotesk font; without a network connection the page uses the system font and works the same.</p>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+'use strict';
+// ------------------------------------------------------------------ utilities
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let rngState=12345;
+function srand(s){rngState=s>>>0||1}
+function rand(){ // xorshift32
+  let x=rngState; x^=x<<13; x>>>=0; x^=x>>>17; x^=x<<5; x>>>=0; rngState=x; return x/4294967296;
+}
+function randn(){let u=0,v=0;while(u===0)u=rand();while(v===0)v=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function comb3(n){return n*(n-1)*(n-2)/6}
+function allTriples(n){const out=[];for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)out.push([a,b,c]);return out}
+const NS=[50,100,200,400,800,1600,3200,6400];
+
+// ------------------------------------------------------------------ teacher
+let teacher=null, data=null, teacherSeed=1;
+function makeTeacher(n,m,kind,seed){
+  srand(seed*7919+n*131+m*17+(kind==='simp'?1:0));
+  const all=allTriples(n), idx=new Set();
+  while(idx.size<m)idx.add(Math.floor(rand()*all.length));
+  const groups=[...idx].sort((a,b)=>a-b).map(i=>all[i]);
+  const J=groups.map(()=>(rand()<0.5?-1:1)/Math.sqrt(m));
+  const pairs=[],K=[];
+  if(kind==='simp'){
+    const seen=new Set();
+    for(const g of groups)for(const [a,b] of [[g[0],g[1]],[g[1],g[2]],[g[0],g[2]]]){const k=a+'-'+b;if(!seen.has(k)){seen.add(k);pairs.push([a,b])}}
+    for(let i=0;i<pairs.length;i++)K.push((rand()<0.5?-1:1)/Math.sqrt(pairs.length));
+  }
+  return {n,m,kind,groups,J,pairs,K,all,trueSet:new Set(groups.map(g=>g.join(',')))};
+}
+function energy(T,s){let e=0;for(let i=0;i<T.m;i++){const g=T.groups[i];e+=T.J[i]*s[g[0]]*s[g[1]]*s[g[2]]}
+  for(let i=0;i<T.pairs.length;i++){const p=T.pairs[i];e+=T.K[i]*s[p[0]]*s[p[1]]}return e}
+function sample(T,N,seed){
+  srand(seed);
+  const X=new Float32Array(N*T.n), y=new Float32Array(N);
+  for(let r=0;r<N;r++){const s=[];for(let a=0;a<T.n;a++){const v=rand()<0.5?-1:1;s.push(v);X[r*T.n+a]=v}y[r]=energy(T,s)}
+  let mean=0;for(let r=0;r<N;r++)mean+=y[r];mean/=N;let v=0;for(let r=0;r<N;r++)v+=(y[r]-mean)**2;v/=N;
+  const sd=Math.sqrt(v);srand(seed+99);for(let r=0;r<N;r++)y[r]+=0.1*sd*randn();
+  return {X,y,N,var:v*(1+0.01)};
+}
+function makeData(N){
+  const tr=sample(teacher,N,101), te=sample(teacher,3000,202);
+  // products of all candidate triples, training and test (E x N as Float32Array row-major by sample)
+  const E=teacher.all.length;
+  const P=(S)=>{const out=new Float32Array(S.N*E);for(let r=0;r<S.N;r++){const o=r*teacher.n;for(let e=0;e<E;e++){const g=teacher.all[e];out[r*E+e]=S.X[o+g[0]]*S.X[o+g[1]]*S.X[o+g[2]]}}return out};
+  data={tr,te,E,Ptr:P(tr),Pte:P(te)};
+}
+
+// ------------------------------------------------------------------ models (plain JS, Adam)
+class Param{constructor(n,init){this.v=new Float32Array(n);this.g=new Float32Array(n);this.m=new Float32Array(n);this.s=new Float32Array(n);if(init)for(let i=0;i<n;i++)this.v[i]=init(i)}}
+function adam(ps,lr,t){const b1=0.9,b2=0.999,eps=1e-8,c1=1-Math.pow(b1,t),c2=1-Math.pow(b2,t);
+  for(const {p,lr:l} of ps){const L=l||lr;const v=p.v,g=p.g,m=p.m,s=p.s;for(let i=0;i<v.length;i++){m[i]=b1*m[i]+(1-b1)*g[i];s[i]=b2*s[i]+(1-b2)*g[i]*g[i];v[i]-=L*(m[i]/c1)/(Math.sqrt(s[i]/c2)+eps);v[i]-=L*1e-4*v[i];g[i]=0}}}
+const BETA=2/3,GAM=-0.1,ZETA=1.1,sig=x=>1/(1+Math.exp(-x));
+class Student{
+  // kind: 'pw' (MLP only), 'or' (MLP + units on true triples), 'ga' (MLP + gated units on all triples)
+  constructor(kind,n,width,T,E){
+    this.kind=kind;this.n=n;this.w=width;
+    const he=(fan)=>()=>randn()*Math.sqrt(2/fan);
+    this.W1=new Param(width*n,he(n));this.b1=new Param(width);this.W2=new Param(width*width,he(width));this.b2=new Param(width);
+    this.W3=new Param(width,()=>randn()*Math.sqrt(1/width));this.b3=new Param(1);
+    this.units=kind==='or'?T.m:kind==='ga'?E:0;
+    if(this.units){this.u=new Param(this.units);this.unitIdx=kind==='or'?T.groups.map(g=>T.all.findIndex(h=>h[0]===g[0]&&h[1]===g[1]&&h[2]===g[2])):null}
+    if(kind==='ga'){this.alpha=new Param(E);} // log-odds, start at 0: gates half open
+    this.params=[this.W1,this.b1,this.W2,this.b2,this.W3,this.b3];if(this.units)this.params.push(this.u);if(this.alpha)this.params.push(this.alpha);
+    this.t=0;
+  }
+  nparams(){return this.params.reduce((a,p)=>a+p.v.length,0)}
+  gatesEval(){const z=new Float32Array(this.alpha.v.length);for(let i=0;i<z.length;i++){z[i]=Math.min(1,Math.max(0,sig(this.alpha.v[i])*(ZETA-GAM)+GAM))}return z}
+  // forward for a batch of rows (indices into X with stride n, and products P with stride E); returns predictions and cache
+  forward(X,P,rows,E,train){
+    const B=rows.length,n=this.n,w=this.w;
+    const h1=new Float32Array(B*w),h2=new Float32Array(B*w),out=new Float32Array(B);
+    for(let r=0;r<B;r++){const o=rows[r]*n;
+      for(let j=0;j<w;j++){let a=this.b1.v[j];const W=this.W1.v,jo=j*n;for(let i=0;i<n;i++)a+=W[jo+i]*X[o+i];h1[r*w+j]=a>0?a:0}
+      for(let j=0;j<w;j++){let a=this.b2.v[j];const W=this.W2.v,jo=j*w;for(let i=0;i<w;i++)a+=W[jo+i]*h1[r*w+i];h2[r*w+j]=a>0?a:0}
+      let a=this.b3.v[0];for(let i=0;i<w;i++)a+=this.W3.v[i]*h2[r*w+i];out[r]=a}
+    let z=null,zs=null;
+    if(this.units){
+      if(this.kind==='or'){for(let r=0;r<B;r++){const po=rows[r]*E;let a=0;for(let k=0;k<this.units;k++)a+=this.u.v[k]*P[po+this.unitIdx[k]];out[r]+=a}}
+      else{ // gated: one gate sample per step (shared over the batch), as in the reference implementation's eval; training uses stochastic gates
+        z=new Float32Array(E);zs=new Float32Array(E);
+        for(let e=0;e<E;e++){if(train){let u=rand();u=Math.min(1-1e-6,Math.max(1e-6,u));const s=sig((Math.log(u)-Math.log(1-u)+this.alpha.v[e])/BETA);zs[e]=s;z[e]=Math.min(1,Math.max(0,s*(ZETA-GAM)+GAM))}
+          else{z[e]=Math.min(1,Math.max(0,sig(this.alpha.v[e])*(ZETA-GAM)+GAM))}}
+        for(let r=0;r<B;r++){const po=rows[r]*E;let a=0;for(let e=0;e<E;e++){const c=this.u.v[e]*z[e];if(c!==0)a+=c*P[po+e]}out[r]+=a}
+      }
+    }
+    return {out,h1,h2,z,zs};
+  }
+  step(X,y,P,rows,E,lr,lam){
+    const B=rows.length,n=this.n,w=this.w,f=this.forward(X,P,rows,E,true);
+    // dL/dout for MSE
+    const d=new Float32Array(B);for(let r=0;r<B;r++)d[r]=2*(f.out[r]-y[rows[r]])/B;
+    // units
+    if(this.kind==='or'){for(let r=0;r<B;r++){const po=rows[r]*E;for(let k=0;k<this.units;k++)this.u.g[k]+=d[r]*P[po+this.unitIdx[k]]}}
+    if(this.kind==='ga'){const z=f.z,zs=f.zs,gu=this.u.g,ga=this.alpha.g;
+      for(let r=0;r<B;r++){const po=rows[r]*E,dr=d[r];for(let e=0;e<E;e++){const p=P[po+e];gu[e]+=dr*p*z[e];if(z[e]>0&&z[e]<1)ga[e]+=dr*p*this.u.v[e]*(ZETA-GAM)*zs[e]*(1-zs[e])/BETA}}
+      // L0 penalty: lam * sum sigmoid(alpha - BETA ln(-GAM/ZETA))
+      const sh=BETA*Math.log(-GAM/ZETA);for(let e=0;e<E;e++){const s=sig(this.alpha.v[e]-sh);ga[e]+=lam*s*(1-s)}
+    }
+    // MLP backprop
+    const dh2=new Float32Array(w),dh1=new Float32Array(w);
+    for(let r=0;r<B;r++){const o=rows[r]*n,dr=d[r];
+      this.b3.g[0]+=dr;for(let i=0;i<w;i++){this.W3.g[i]+=dr*f.h2[r*w+i];dh2[i]=f.h2[r*w+i]>0?dr*this.W3.v[i]:0}
+      for(let j=0;j<w;j++){const g=dh2[j];if(g===0)continue;this.b2.g[j]+=g;const jo=j*w;for(let i=0;i<w;i++)this.W2.g[jo+i]+=g*f.h1[r*w+i]}
+      for(let i=0;i<w;i++){let a=0;for(let j=0;j<w;j++)a+=dh2[j]*this.W2.v[j*w+i];dh1[i]=f.h1[r*w+i]>0?a:0}
+      for(let j=0;j<w;j++){const g=dh1[j];if(g===0)continue;this.b1.g[j]+=g;const jo=j*n;for(let i=0;i<n;i++)this.W1.g[jo+i]+=g*X[o+i]}
+    }
+    this.t++;adam(this.params.map(p=>({p})),lr,this.t);
+  }
+  fvu(S,P,E){const rows=[];for(let r=0;r<S.N;r++)rows.push(r);let se=0;const CH=500;
+    for(let i=0;i<S.N;i+=CH){const rr=rows.slice(i,i+CH);const f=this.forward(S.X,P,rr,E,false);for(let k=0;k<rr.length;k++)se+=(f.out[k]-S.y[rr[k]])**2}
+    return se/S.N/S.var}
+}
+
+// ------------------------------------------------------------------ state and UI
+const ui={n:12,m:4,kind:'hyper',Ni:3,width:32,steps:2000,lr:0.003};
+let students={},curves={},running=false,stopFlag=false,hover=-1,sampleShown=null,sweep=null;
+const COL={pw:'--pw',or:'--unit',ga:'--gate'};
+function N(){return NS[ui.Ni]}
+function refreshStats(){
+  $('oN').value=ui.n;$('oM').value=ui.m;$('oE').textContent=comb3(ui.n).toLocaleString();$('oS').value=N().toLocaleString();
+  $('oW').value=ui.width;$('oT').value=ui.steps;$('oL').value=ui.lr;
+  $('rM').max=Math.max(1,Math.floor(ui.n/2));if(ui.m>+$('rM').max){ui.m=+$('rM').max;$('rM').value=ui.m;$('oM').value=ui.m}
+  $('sTrip').textContent=teacher.groups.map(g=>'('+g.map(a=>a+1).join(',')+')').join(' ');
+  $('sPairs').textContent=teacher.pairs.length?teacher.pairs.length+' edges':'none';
+  $('sVar').textContent=data.te.var.toFixed(2);$('sFloor').textContent='0.010';
+  const E=comb3(ui.n),u=ui.m*Math.log(E/ui.m);$('sUnit').textContent=u.toFixed(0)+' samples  (N = '+(N()/u).toFixed(1)+' units)';
+  $('capTeacher').textContent=ui.kind==='hyper'
+    ?'Nothing in a pair statistic reveals the hypergraph teacher\'s triples: every pair of spins is uncorrelated with the energy. The energy is the sum of the products of the three spins of each triple, times a coupling of random sign.'
+    :'The simplicial teacher adds a coupling on each edge of each triple (thin lines), so the triples are triangles of a graph that pair statistics can see; a pairwise network gets a foothold, and the search has to tell the triangles from the many wedges they create.';
+}
+function rebuildTeacher(){teacher=makeTeacher(ui.n,ui.m,ui.kind,teacherSeed);makeData(N());students={};curves={};sampleShown=null;refreshStats();drawAll();$('verdict').textContent='Press Train.';$('capGates').textContent='—';$('status').textContent='New teacher and data; students reset.'}
+function newStudents(){
+  srand(777+teacherSeed);
+  const E=data.E;students={};
+  if($('cPW').checked)students.pw=new Student('pw',ui.n,Math.round(ui.width*2),teacher,E); // ~4x parameters
+  if($('cOR').checked)students.or=new Student('or',ui.n,ui.width,teacher,E);
+  if($('cGA').checked)students.ga=new Student('ga',ui.n,ui.width,teacher,E);
+  curves={};for(const k in students)curves[k]=[];
+}
+async function train(){
+  if(running)return;running=true;stopFlag=false;$('bTrain').disabled=true;
+  if(!Object.keys(students).length||students._done){newStudents()}
+  const E=data.E,Ntr=data.tr.N,lam=2*Math.log(E)/Ntr,B=Math.min(32,Ntr);
+  const start=performance.now();let step=students._step||0;
+  while(step<ui.steps&&!stopFlag){
+    const t0=performance.now();
+    while(performance.now()-t0<40&&step<ui.steps){
+      const rows=[];for(let b=0;b<B;b++)rows.push(Math.floor(rand()*Ntr));
+      for(const k in students){if(k[0]==='_')continue;students[k].step(data.tr.X,data.tr.y,data.Ptr,rows,E,ui.lr,lam)}
+      step++;
+      if(step%50===0||step===ui.steps){for(const k in students){if(k[0]==='_')continue;curves[k].push([step,students[k].fvu(data.te,data.Pte,E)])}}
+    }
+    students._step=step;
+    $('status').textContent='Training: step '+step+' of '+ui.steps+' ('+((performance.now()-start)/1000).toFixed(0)+' s)';
+    drawCurve();drawGates();drawTeacher();drawNet();verdict();
+    await new Promise(r=>setTimeout(r,0));
+  }
+  if(step>=ui.steps){students._done=true;$('status').textContent='Done: '+step+' steps in '+((performance.now()-start)/1000).toFixed(0)+' s.'}
+  else $('status').textContent='Paused at step '+step+'. Train continues it.';
+  running=false;$('bTrain').disabled=false;
+}
+function verdict(){
+  const parts=[];for(const k in curves){if(k[0]==='_'||!curves[k].length)continue;const v=curves[k][curves[k].length-1][1];parts.push({k,v})}
+  if(!parts.length)return;
+  const name={pw:'pairwise MLP',or:'units on the true triples',ga:'gated search'};
+  let s=parts.map(p=>'<b>'+name[p.k]+'</b> '+p.v.toFixed(3)).join(' · ');
+  if(students.ga){const z=students.ga.gatesEval();let open=0,hits=0;for(let e=0;e<z.length;e++)if(z[e]>0){open++;if(teacher.trueSet.has(teacher.all[e].join(',')))hits++}
+    s+='<br>Gates open: '+open+' of '+z.length+'; true triples kept: '+hits+' of '+teacher.m+(open-hits?'; false kept: '+(open-hits):'')+'.';
+    $('capGates').textContent=open===teacher.m&&hits===teacher.m?'Exactly the true triples, and nothing else.':hits===0&&open===0?'Every gate closed: at this N the penalty beats the units. Raise N.':open>teacher.m?'Some false triples are still open; they close as training goes on, unless N is small.':hits<teacher.m?'Only part of the true set survives: the threshold is near.':'—';}
+  $('verdict').innerHTML=s;
+}
+// ------------------------------------------------------------------ drawing
+function setup(cv){const dpr=window.devicePixelRatio||1;if(!cv.dataset.h)cv.dataset.h=cv.getAttribute('height');const h=+cv.dataset.h,w=cv.clientWidth||cv.parentElement.clientWidth;
+  cv.style.height=h+'px';if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return {c,w,h}}
+function drawTeacher(){
+  const cv=$('cvTeacher'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const n=teacher.n,cx=w/2,cy=h/2,R=Math.min(w,h)/2-34;
+  const pos=[];for(let a=0;a<n;a++){const t=-Math.PI/2+2*Math.PI*a/n;pos.push([cx+R*Math.cos(t),cy+R*Math.sin(t)])}
+  // pairwise couplings
+  c.lineWidth=1.2;c.strokeStyle=css('--line');for(const [a,b] of teacher.pairs){c.beginPath();c.moveTo(...pos[a]);c.lineTo(...pos[b]);c.stroke()}
+  // true triples
+  for(let i=0;i<teacher.m;i++){const g=teacher.groups[i];const dim=hover>=0&&!g.includes(hover);c.globalAlpha=dim?0.08:0.28;c.fillStyle=css('--grp');c.beginPath();c.moveTo(...pos[g[0]]);c.lineTo(...pos[g[1]]);c.lineTo(...pos[g[2]]);c.closePath();c.fill();c.globalAlpha=1}
+  // open gates
+  if(students.ga){const z=students.ga.gatesEval();for(let e=0;e<z.length;e++){const g=teacher.all[e];const tru=teacher.trueSet.has(g.join(','));if(z[e]<=0||(!tru&&z[e]<0.5))continue;if(hover>=0&&!g.includes(hover))continue;
+    c.globalAlpha=tru?Math.max(0.4,z[e]):0.35+0.65*(z[e]-0.5)*2;c.strokeStyle=tru?css('--gate'):css('--neg');c.lineWidth=tru?2.2:1.2;c.setLineDash(tru?[]:[4,3]);c.beginPath();c.moveTo(...pos[g[0]]);c.lineTo(...pos[g[1]]);c.lineTo(...pos[g[2]]);c.closePath();c.stroke();c.setLineDash([]);c.globalAlpha=1}}
+  // spins
+  for(let a=0;a<n;a++){const [x,y]=pos[a];const s=sampleShown?sampleShown.s[a]:0;c.beginPath();c.arc(x,y,13,0,2*Math.PI);c.fillStyle=css('--panel');c.fill();c.lineWidth=hover===a?3:1.8;c.strokeStyle=s>0?css('--up'):s<0?css('--down'):css('--ink2');c.stroke();
+    c.fillStyle=s>0?css('--up'):s<0?css('--down'):css('--ink2');c.font='600 13px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(s>0?'↑':s<0?'↓':String(a+1),x,y+(s?1:0))}
+  let line='Teacher: '+teacher.m+' hidden triples among '+teacher.all.length+' candidates'+(teacher.pairs.length?', '+teacher.pairs.length+' pairwise couplings':'')+'.';
+  if(sampleShown)line+=' This configuration has E = '+sampleShown.e.toFixed(2)+' (before noise).';
+  if(students.ga)line+=' Outlines: gates the search keeps (solid: true triples; dashed: false ones more than half open).';
+  $('teacherLine').textContent=line;
+}
+function axes(c,w,h,pad,xr,yr,xlog,ylog,xl,yl){
+  const X=v=>pad.l+(xlog?Math.log10(v/xr[0])/Math.log10(xr[1]/xr[0]):(v-xr[0])/(xr[1]-xr[0]))*(w-pad.l-pad.r);
+  const Y=v=>h-pad.b-(ylog?Math.log10(v/yr[0])/Math.log10(yr[1]/yr[0]):(v-yr[0])/(yr[1]-yr[0]))*(h-pad.t-pad.b);
+  c.strokeStyle=css('--line');c.lineWidth=1;c.beginPath();c.moveTo(pad.l,pad.t);c.lineTo(pad.l,h-pad.b);c.lineTo(w-pad.r,h-pad.b);c.stroke();
+  c.fillStyle=css('--ink2');c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';
+  const xt=xlog?[1,10,100,1000,10000].filter(v=>v>=xr[0]&&v<=xr[1]):[];
+  for(const v of (xlog?xt:[xr[0],xr[1]])){c.fillText(v.toLocaleString(),X(v),h-pad.b+4);c.beginPath();c.moveTo(X(v),h-pad.b);c.lineTo(X(v),h-pad.b-4);c.stroke()}
+  c.textAlign='right';c.textBaseline='middle';
+  const yt=ylog?[0.01,0.03,0.1,0.3,1,3].filter(v=>v>=yr[0]&&v<=yr[1]):[0,0.5,1];
+  for(const v of yt){c.fillText(v,pad.l-6,Y(v));c.beginPath();c.moveTo(pad.l,Y(v));c.lineTo(pad.l+4,Y(v));c.stroke()}
+  c.textAlign='center';c.textBaseline='bottom';c.fillText(xl,(pad.l+w-pad.r)/2,h-2);
+  c.save();c.translate(12,(pad.t+h-pad.b)/2);c.rotate(-Math.PI/2);c.textBaseline='top';c.fillText(yl,0,0);c.restore();
+  return {X,Y};
+}
+function drawCurve(){
+  const cv=$('cvCurve'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const pad={l:48,r:12,t:10,b:34};const {X,Y}=axes(c,w,h,pad,[10,Math.max(1000,ui.steps)],[0.005,3],true,true,'training step','test FVU');
+  c.setLineDash([3,3]);c.strokeStyle=css('--ink2');c.beginPath();c.moveTo(pad.l,Y(0.01));c.lineTo(w-pad.r,Y(0.01));c.stroke();c.setLineDash([]);
+  for(const k in curves){if(k[0]==='_')continue;const pts=curves[k];if(!pts.length)continue;c.strokeStyle=css(COL[k]);c.lineWidth=2;c.beginPath();pts.forEach(([s,v],i)=>{const yy=Y(Math.min(3,Math.max(0.005,v)));i?c.lineTo(X(s),yy):c.moveTo(X(s),yy)});c.stroke()}
+}
+function drawGates(){
+  const cv=$('cvGates'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  if(!students.ga){c.fillStyle=css('--ink2');c.font='13px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ui.kind?'enable the gated search and train':'',w/2,h/2);return}
+  const E=data.E,z=students.ga.gatesEval(),cols=Math.ceil(Math.sqrt(E*w/h)),rows=Math.ceil(E/cols),cw=Math.min(w/cols,h/rows),ox=(w-cw*cols)/2,oy=(h-cw*rows)/2;
+  const ink=css('--gate'),panel=css('--panel');
+  for(let e=0;e<E;e++){const x=ox+(e%cols)*cw,y=oy+Math.floor(e/cols)*cw;c.fillStyle=ink;c.globalAlpha=0.08+0.92*z[e];c.fillRect(x+0.5,y+0.5,cw-1,cw-1);c.globalAlpha=1;
+    if(teacher.trueSet.has(teacher.all[e].join(','))){c.strokeStyle=css('--grp');c.lineWidth=Math.max(1.5,cw*0.18);c.strokeRect(x+1,y+1,cw-2,cw-2)}}
+}
+function drawSweep(){
+  const cv=$('cvSweep'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const pad={l:48,r:12,t:10,b:34};const {X,Y}=axes(c,w,h,pad,[40,8000],[0.005,3],true,true,'training samples N','final test FVU');
+  c.setLineDash([5,4]);c.strokeStyle=css('--ink2');c.beginPath();c.moveTo(pad.l,Y(0.1));c.lineTo(w-pad.r,Y(0.1));c.stroke();c.setLineDash([3,3]);c.beginPath();c.moveTo(pad.l,Y(0.01));c.lineTo(w-pad.r,Y(0.01));c.stroke();c.setLineDash([]);
+  if(!sweep)return;
+  for(const k in sweep.res){const pts=sweep.res[k];if(!pts.length)continue;c.strokeStyle=c.fillStyle=css(COL[k]);c.lineWidth=2;c.beginPath();pts.forEach(([n,v],i)=>{i?c.lineTo(X(n),Y(Math.min(3,Math.max(0.005,v)))):c.moveTo(X(n),Y(Math.min(3,Math.max(0.005,v))))});c.stroke();
+    for(const [n,v] of pts){c.beginPath();c.arc(X(n),Y(Math.min(3,Math.max(0.005,v))),4,0,2*Math.PI);if(v<0.1)c.fill();else{c.fillStyle=css('--panel');c.fill();c.fillStyle=css(COL[k]);c.stroke()}}}
+}
+function drawAll(){drawTeacher();drawNet();drawCurve();drawGates();drawSweep();drawImage();drawImgNet()}
+async function runSweep(){
+  if(running)return;running=true;stopFlag=false;$('bSweep').disabled=true;$('bTrain').disabled=true;
+  const keep={students,curves,data};sweep={res:{}};
+  const kinds=[];if($('cPW').checked)kinds.push('pw');if($('cOR').checked)kinds.push('or');if($('cGA').checked)kinds.push('ga');for(const k of kinds)sweep.res[k]=[];
+  const Ns=NS.slice(0,7),steps=Math.min(ui.steps,2000);
+  outer:for(const Nn of Ns){
+    makeData(Nn);const E=data.E,lam=2*Math.log(E)/data.tr.N,B=Math.min(32,data.tr.N);srand(555);
+    const st={};for(const k of kinds)st[k]=new Student(k,ui.n,k==='pw'?Math.round(ui.width*2):ui.width,teacher,E);
+    for(let step=0;step<steps;){const t0=performance.now();
+      while(performance.now()-t0<40&&step<steps){const rows=[];for(let b=0;b<B;b++)rows.push(Math.floor(rand()*data.tr.N));for(const k of kinds)st[k].step(data.tr.X,data.tr.y,data.Ptr,rows,E,ui.lr,lam);step++}
+      $('sweepStatus').textContent='N = '+Nn.toLocaleString()+': step '+step+' of '+steps;await new Promise(r=>setTimeout(r,0));if(stopFlag)break outer}
+    for(const k of kinds)sweep.res[k].push([Nn,st[k].fvu(data.te,data.Pte,E)]);drawSweep();
+  }
+  $('sweepStatus').textContent=stopFlag?'Sweep stopped.':'Sweep done.';
+  students=keep.students;curves=keep.curves;data=keep.data;running=false;$('bSweep').disabled=false;$('bTrain').disabled=false;
+}
+// ------------------------------------------------------------------ the whole network
+let netKind='ga';
+function drawNet(){
+  const cv=$('cvNet'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const ink=css('--ink'),ink2=css('--ink2'),pos=css('--pos'),neg=css('--neg'),unitc=css('--unit'),panel=css('--panel'),glow=css('--glow');
+  const kind=netKind,st=students[kind];
+  const n=teacher.n,width=st?st.w:(kind==='pw'?Math.round(ui.width*2):ui.width);
+  const note=$('netNote');
+  note.textContent=st?(students._done?'trained weights':'weights at step '+(students._step||0)):'untrained: the student is not built until you press Train (showing random initial weights)';
+  // a model to draw: the trained one or a fresh one
+  let model=st;if(!model){srand(99);model=new Student(kind,n,width,teacher,data.E)}
+  // sample to show
+  const smp=sampleShown?sampleShown.s:null;
+  const X=new Float32Array(n);for(let a=0;a<n;a++)X[a]=smp?smp[a]:0;
+  const act=smp?model.forward(X,data.Pte,[0],data.E,false):null;  // P not used for rows=[0] of X... compute units manually
+  // layout
+  const hasUnits=kind!=='pw';
+  const L=60,Rr=w-60,span=Rr-L;const xs=hasUnits?{spin:L,unit:L+0.24*span,h1:L+0.5*span,h2:L+0.76*span,out:Rr}:{spin:L,unit:null,h1:L+0.36*span,h2:L+0.7*span,out:Rr};
+  const top=40,bot=h-50;
+  const ypos=(k,count)=>count===1?(top+bot)/2:top+(bot-top)*k/(count-1);
+  const sp=[];for(let a=0;a<n;a++)sp.push([xs.spin,ypos(a,n)]);
+  const h1=[],h2=[];for(let j=0;j<width;j++){h1.push([xs.h1,ypos(j,width)]);h2.push([xs.h2,ypos(j,width)])}
+  const out=[xs.out,(top+bot)/2];
+  // hidden activations on the sample
+  let a1=null,a2=null,y=null;
+  if(smp){a1=new Float32Array(width);a2=new Float32Array(width);
+    for(let j=0;j<width;j++){let v=model.b1.v[j];for(let i=0;i<n;i++)v+=model.W1.v[j*n+i]*X[i];a1[j]=Math.max(0,v)}
+    for(let j=0;j<width;j++){let v=model.b2.v[j];for(let i=0;i<width;i++)v+=model.W2.v[j*width+i]*a1[i];a2[j]=Math.max(0,v)}
+    y=model.b3.v[0];for(let i=0;i<width;i++)y+=model.W3.v[i]*a2[i]}
+  // weight lines
+  const lines=(W,from,to,rows,cols,cap)=>{const arr=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)arr.push([Math.abs(W[j*cols+i]),j,i]);arr.sort((p,q)=>q[0]-p[0]);const mx=arr[0]?arr[0][0]:1;
+    for(let k=0;k<Math.min(cap,arr.length);k++){const [m,j,i]=arr[k];c.strokeStyle=W[j*cols+i]>0?pos:neg;c.globalAlpha=0.08+0.6*m/mx;c.lineWidth=0.6+1.2*m/mx;c.beginPath();c.moveTo(...from[i]);c.lineTo(...to[j]);c.stroke()}c.globalAlpha=1};
+  lines(model.W1.v,sp,h1,width,n,220);lines(model.W2.v,h1,h2,width,width,220);
+  // W3 to output
+  {const W=model.W3.v;let mx=1e-9;for(let i=0;i<width;i++)mx=Math.max(mx,Math.abs(W[i]));for(let i=0;i<width;i++){c.strokeStyle=W[i]>0?pos:neg;c.globalAlpha=0.1+0.6*Math.abs(W[i])/mx;c.lineWidth=0.6+1.2*Math.abs(W[i])/mx;c.beginPath();c.moveTo(...h2[i]);c.lineTo(...out);c.stroke()}c.globalAlpha=1}
+  // units
+  let unitInfo='';
+  if(hasUnits){
+    let list=[];  // [triple, coef, isTrue]
+    if(kind==='or'){for(let k=0;k<teacher.m;k++)list.push([teacher.groups[k],model.u.v[k],true])}
+    else{const z=model.gatesEval();for(let e=0;e<z.length;e++){if(z[e]>0)list.push([teacher.all[e],model.u.v[e]*z[e],teacher.trueSet.has(teacher.all[e].join(','))])}}
+    const shown=list.length>60?list.slice().sort((p,q)=>Math.abs(q[1])-Math.abs(p[1])).slice(0,60):list;
+    const mxu=Math.max(1e-9,...shown.map(l=>Math.abs(l[1])));
+    shown.forEach((l,k)=>{const yy=ypos(k,Math.max(shown.length,1));const [g,coef,tru]=l;const str=Math.abs(coef)/mxu;
+      c.globalAlpha=0.25+0.75*str;c.strokeStyle=unitc;c.lineWidth=1;for(const a of g){c.beginPath();c.moveTo(...sp[a]);c.lineTo(xs.unit-5,yy);c.stroke()}
+      c.strokeStyle=coef>0?pos:neg;c.lineWidth=0.8+1.6*str;c.beginPath();c.moveTo(xs.unit+5,yy);c.lineTo(...out);c.stroke();c.globalAlpha=1;
+      const prod=smp?g.reduce((p,a)=>p*smp[a],1):0;
+      c.fillStyle=smp&&prod*coef>0?unitc:panel;c.strokeStyle=tru?unitc:neg;c.lineWidth=tru?1.6:1;c.fillRect(xs.unit-5,yy-5,10,10);c.strokeRect(xs.unit-5,yy-5,10,10)});
+    unitInfo=(kind==='or'?teacher.m+' units on the true triples':list.length+' open gates'+(list.length>60?' (the 60 strongest drawn)':''))+'; square outline orange for a true triple, red for a false one; filled when the product is active on this sample';
+  }
+  // neurons
+  const drawNeuron=(x,y,a,amax,r)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=a>0?glow:panel;c.globalAlpha=a>0?0.35+0.65*Math.min(1,a/amax):1;c.fill();c.globalAlpha=1;c.strokeStyle=ink2;c.lineWidth=1.2;c.stroke()};
+  const amax1=a1?Math.max(1e-9,...a1):1,amax2=a2?Math.max(1e-9,...a2):1;
+  for(let j=0;j<width;j++){drawNeuron(...h1[j],a1?a1[j]:0,amax1,Math.min(5,0.4*(bot-top)/width));drawNeuron(...h2[j],a2?a2[j]:0,amax2,Math.min(5,0.4*(bot-top)/width))}
+  for(let a=0;a<n;a++){const [x,yy]=sp[a];c.beginPath();c.arc(x,yy,9,0,2*Math.PI);c.fillStyle=panel;c.fill();c.lineWidth=1.6;c.strokeStyle=smp?(smp[a]>0?css('--up'):css('--down')):ink2;c.stroke();
+    c.fillStyle=smp?(smp[a]>0?css('--up'):css('--down')):ink2;c.font='600 10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(smp?(smp[a]>0?'↑':'↓'):String(a+1),x,yy+(smp?1:0))}
+  c.beginPath();c.arc(...out,11,0,2*Math.PI);c.fillStyle=panel;c.fill();c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();
+  c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';
+  c.fillText('spins',xs.spin,bot+14);if(hasUnits)c.fillText(kind==='or'?'units':'gated units',xs.unit,bot+14);c.fillText('hidden 1 ('+width+')',xs.h1,bot+14);c.fillText('hidden 2 ('+width+')',xs.h2,bot+14);c.fillText('Ê',xs.out,bot+14);
+  // readout text
+  let line='';
+  if(smp){let yu=0;if(hasUnits){if(kind==='or'){for(let k=0;k<teacher.m;k++)yu+=model.u.v[k]*teacher.groups[k].reduce((p,a)=>p*smp[a],1)}else{const z=model.gatesEval();for(let e=0;e<z.length;e++)if(z[e]>0)yu+=model.u.v[e]*z[e]*teacher.all[e].reduce((p,a)=>p*smp[a],1)}}
+    line='This sample: true E = '+sampleShown.e.toFixed(2)+', prediction Ê = '+(y+yu).toFixed(2)+' (MLP part '+y.toFixed(2)+(hasUnits?', units '+yu.toFixed(2):'')+').';}
+  else line='Draw a sample to see the activations and the prediction.';
+  if(unitInfo)line+=' '+unitInfo.charAt(0).toUpperCase()+unitInfo.slice(1)+'.';
+  $('netLine').textContent=line;
+}
+function setNet(k){netKind=k;for(const [id,v] of [['nPW','pw'],['nOR','or'],['nGA','ga']])$(id).setAttribute('aria-pressed',String(v===k));drawNet()}
+$('nPW').addEventListener('click',()=>setNet('pw'));$('nOR').addEventListener('click',()=>setNet('or'));$('nGA').addEventListener('click',()=>setNet('ga'));
+// ------------------------------------------------------------------ the image-network panel
+const IMG={senders:'tri',gate:1,seed:3};
+const IG={n:10,edges:[[0,1],[0,2],[1,2],[0,3],[3,4],[0,5],[5,6],[6,7],[0,8],[8,9],[2,4],[7,9],[1,9]]};  // node 0 is i; (1,2) and (0,1),(0,2) form a triangle
+function imgActivities(){srand(IMG.seed*31+7);const C=8,x=[];for(let k=0;k<3;k++){const v=[];for(let c=0;c<C;c++){const a=randn()*0.6+0.4;v.push(Math.max(0,a))}x.push(v)}
+  const T=[];for(let r=0;r<C;r++){const row=[];for(let c=0;c<C;c++)row.push(randn()*0.35);T.push(row)}return {x,T}}
+function drawImage(){
+  const cv=$('cvImage'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const ink=css('--ink'),ink2=css('--ink2'),line=css('--line'),grp=css('--grp'),neg=css('--neg'),unit=css('--unit'),gate=css('--gate');
+  // --- graph on the left
+  const gx=110,gy=h/2,R=88,pos=[];for(let a=0;a<IG.n;a++){const t=-Math.PI/2+2*Math.PI*a/IG.n;pos.push([gx+R*Math.cos(t),gy+R*Math.sin(t)])}
+  const senders=IMG.senders==='tri'?[1,2,8]:IMG.senders==='wedge'?[3,5,8]:[4,6,7];
+  // for the triangle case use a 4-clique: i=0 with 1,2 and 8? make (1,2),(1,8),(2,8) edges present only in tri mode
+  const edges=IG.edges.slice();if(IMG.senders==='tri'){edges.push([1,8],[2,8])}
+  const adj=new Set(edges.map(e=>e.join('-')).concat(edges.map(e=>e[1]+'-'+e[0])));
+  c.lineWidth=1;c.strokeStyle=line;for(const [a,b] of edges){c.beginPath();c.moveTo(...pos[a]);c.lineTo(...pos[b]);c.stroke()}
+  // sender triangle shading / missing edges
+  const S=senders;c.globalAlpha=0.22;c.fillStyle=IMG.senders==='rand'?neg:grp;c.beginPath();c.moveTo(...pos[S[0]]);c.lineTo(...pos[S[1]]);c.lineTo(...pos[S[2]]);c.closePath();c.fill();c.globalAlpha=1;
+  for(const [a,b] of [[S[0],S[1]],[S[1],S[2]],[S[0],S[2]]]){const has=adj.has(a+'-'+b);c.setLineDash(has?[]:[4,3]);c.strokeStyle=has?grp:neg;c.lineWidth=1.6;c.beginPath();c.moveTo(...pos[a]);c.lineTo(...pos[b]);c.stroke()}c.setLineDash([]);
+  for(const sdr of S){c.strokeStyle=unit;c.lineWidth=1.8;c.beginPath();c.moveTo(...pos[sdr]);c.lineTo(...pos[0]);c.stroke()}
+  for(let a=0;a<IG.n;a++){const [x,y]=pos[a];c.beginPath();c.arc(x,y,11,0,2*Math.PI);c.fillStyle=a===0?gate:css('--panel');c.fill();c.lineWidth=S.includes(a)?2.4:1.2;c.strokeStyle=S.includes(a)?unit:ink2;c.stroke();
+    c.fillStyle=a===0?css('--panel'):ink;c.font='600 11px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(a===0?'i':S.includes(a)?'jkl'[S.indexOf(a)]:'',x,y)}
+  c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';
+  c.fillText(IMG.senders==='tri'?'j, k, l: neighbors of i forming a triangle':IMG.senders==='wedge'?'j, k, l: neighbors of i, no edges among them':'j, k, l: not neighbors of i',gx,gy+R+22);
+  // --- activities, product, block, result
+  const {x,T}=imgActivities();const C=8,bw=16,bh=14,x0=250,y0=40;
+  const col=[css('--up'),unit,grp];
+  const bars=(vals,X,Y,color,label,sub)=>{c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='bottom';c.fillText(label,X+bw/2,Y-6);
+    const mx=Math.max(...vals.map(Math.abs),1e-6);for(let k=0;k<C;k++){const v=vals[k];c.fillStyle=color;c.globalAlpha=0.25+0.75*Math.abs(v)/mx;c.fillRect(X,Y+k*bh,bw,bh-2);c.globalAlpha=1}
+    if(sub){c.fillStyle=ink2;c.textBaseline='top';c.fillText(sub,X+bw/2,Y+C*bh+4)}};
+  bars(x[0],x0,y0,col[0],'x\u2c7c','');bars(x[1],x0+34,y0,col[1],'x\u2096','');bars(x[2],x0+68,y0,col[2],'x\u2097','');
+  c.fillStyle=ink;c.font='14px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('\u2299',x0+25,y0+C*bh/2);c.fillText('\u2299',x0+59,y0+C*bh/2);
+  const prod=x[0].map((v,k)=>v*x[1][k]*x[2][k]);
+  const arrow=(X1,X2,Y)=>{c.strokeStyle=ink2;c.lineWidth=1.2;c.beginPath();c.moveTo(X1,Y);c.lineTo(X2,Y);c.stroke();c.beginPath();c.moveTo(X2,Y);c.lineTo(X2-6,Y-4);c.lineTo(X2-6,Y+4);c.closePath();c.fillStyle=ink2;c.fill()};
+  arrow(x0+92,x0+120,y0+C*bh/2);
+  bars(prod,x0+126,y0,'#8A1F55','product','channel by channel');
+  arrow(x0+150,x0+178,y0+C*bh/2);
+  // block T
+  const tx=x0+184,ty=y0;c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='bottom';c.fillText('learned block T',tx+C*bh/2,ty-6);
+  for(let r=0;r<C;r++)for(let q=0;q<C;q++){const v=T[r][q];c.fillStyle=v>0?ink:ink2;c.globalAlpha=0.1+0.9*Math.min(1,Math.abs(v)/0.9);c.fillRect(tx+q*bh,ty+r*bh,bh-1,bh-1);c.globalAlpha=1}
+  arrow(tx+C*bh+8,tx+C*bh+36,y0+C*bh/2);
+  const msg=T.map(row=>row.reduce((a,v,q)=>a+v*prod[q],0)*IMG.gate);
+  bars(msg,tx+C*bh+42,y0,gate,'to i','\u00d7 gate '+IMG.gate.toFixed(2));
+  c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='left';c.textBaseline='top';
+  const eq='x\u2032\u1d62 = ReLU BN( \u03a3\u2c7c W\u1d62\u2c7c x\u2c7c  +  gate \u00b7 T\u1d62\u2c7c\u2096\u2097 (x\u2c7c \u2299 x\u2096 \u2299 x\u2097) )';
+  c.fillText(eq,x0,y0+C*bh+34);
+  c.fillText('pairwise messages along the edges of the graph, plus one three-body message;',x0,y0+C*bh+54);
+  c.fillText('the gate is what the search learns to open or close.',x0,y0+C*bh+72);
+}
+function setSenders(k){IMG.senders=k;for(const [id,v] of [['sTri','tri'],['sWedge','wedge'],['sRand','rand']])$(id).setAttribute('aria-pressed',String(v===k));drawImage();drawImgNet()}
+$('sTri').addEventListener('click',()=>setSenders('tri'));$('sWedge').addEventListener('click',()=>setSenders('wedge'));$('sRand').addEventListener('click',()=>setSenders('rand'));
+$('bAct').addEventListener('click',()=>{IMG.seed++;drawImage();drawImgNet()});
+$('rGate').addEventListener('input',e=>{IMG.gate=+e.target.value;$('oGate').value=IMG.gate.toFixed(2);drawImage();drawImgNet()});
+// ------------------------------------------------------------------ the whole image network
+const INET={layers:'all'};
+function wsGraph(n,k,p,seed){srand(seed);const adj=Array.from({length:n},()=>new Set());for(let i=0;i<n;i++)for(let d=1;d<=k/2;d++){const j=(i+d)%n;adj[i].add(j);adj[j].add(i)}
+  for(let i=0;i<n;i++)for(let d=1;d<=k/2;d++){if(rand()<p){const j=(i+d)%n;if(!adj[i].has(j))continue;let t=Math.floor(rand()*n);if(t===i||adj[i].has(t))continue;adj[i].delete(j);adj[j].delete(i);adj[i].add(t);adj[t].add(i)}}return adj}
+const IMGNET=(()=>{const n=64,adj=wsGraph(n,8,0.3,11);const nb=i=>[...adj[i]];
+  const pick=(i,rule)=>{const N=nb(i);if(rule==='tri'){for(let a=0;a<N.length;a++)for(let b=a+1;b<N.length;b++)for(let c=b+1;c<N.length;c++)if(adj[N[a]].has(N[b])&&adj[N[a]].has(N[c])&&adj[N[b]].has(N[c]))return [N[a],N[b],N[c]];return null}
+    if(rule==='wedge'){for(let a=0;a<N.length;a++)for(let b=a+1;b<N.length;b++)for(let c=b+1;c<N.length;c++)if(!adj[N[a]].has(N[b])&&!adj[N[a]].has(N[c])&&!adj[N[b]].has(N[c]))return [N[a],N[b],N[c]];return null}
+    const out=[];let g=0;while(out.length<3&&g<200){const t=Math.floor(rand()*n);g++;if(t!==i&&!adj[i].has(t)&&!out.includes(t))out.push(t)}return out.length===3?out:null};
+  return {n,adj,pick}})();
+function drawImgNet(){
+  const cv=$('cvImgNet'),{c,w,h}=setup(cv);c.clearRect(0,0,w,h);
+  const ink=css('--ink'),ink2=css('--ink2'),line=css('--line'),unit=css('--unit'),gate=css('--gate'),grp=css('--grp'),neg=css('--neg');
+  const n=IMGNET.n,top=34,bot=h-40,L=56,Rr=w-56;
+  const xs=[L,L+(Rr-L)*0.22,L+(Rr-L)*0.44,L+(Rr-L)*0.66,L+(Rr-L)*0.88,Rr]; // image, groups(512), layer1, layer2, layer3, classes
+  const ny=i=>top+(bot-top)*(i+0.5)/n, cy=k=>top+(bot-top)*(k+0.5)/10;
+  // image: 4x4 patches
+  srand(IMG.seed*7+3);const ps=22,ix=xs[0]-2*ps,iy=(top+bot)/2-2*ps;
+  for(let r=0;r<4;r++)for(let q=0;q<4;q++){c.fillStyle=`hsl(${Math.floor(rand()*360)},${35+Math.floor(rand()*40)}%,${40+Math.floor(rand()*35)}%)`;c.fillRect(ix+q*ps,iy+r*ps,ps-1,ps-1)}
+  c.strokeStyle=ink2;c.lineWidth=1;c.strokeRect(ix-0.5,iy-0.5,4*ps,4*ps);
+  // dense image -> groups (a sample of lines)
+  c.strokeStyle=line;c.lineWidth=0.6;c.globalAlpha=0.5;for(let r=0;r<4;r++)for(let q=0;q<4;q++){const px=ix+q*ps+ps/2,py=iy+r*ps+ps/2;for(let i=(r*4+q)%4;i<n;i+=4){c.beginPath();c.moveTo(px,py);c.lineTo(xs[1],ny(i));c.stroke()}}
+  // pairwise graph messages between consecutive layers
+  for(let l=1;l<=3;l++){for(let i=0;i<n;i++)for(const j of IMGNET.adj[i]){c.beginPath();c.moveTo(xs[l],ny(j));c.lineTo(xs[l+1],ny(i));c.stroke()}}
+  // classifier
+  for(let i=0;i<n;i++)for(let k=0;k<10;k++){if((i+k)%3)continue;c.beginPath();c.moveTo(xs[4],ny(i));c.lineTo(xs[5],cy(k));c.stroke()}
+  c.globalAlpha=1;
+  // three-body terms
+  const act=INET.layers==='all'?[1,2,3]:INET.layers==='l1'?[1]:[3];const g=IMG.gate;let drawn=0,miss=0;
+  srand(IMG.seed*13+INET.layers.length);
+  const receivers=[3,11,19,27,35,43,51,59];
+  for(const l of act)for(const i of receivers){for(let t=0;t<2;t++){const S=IMGNET.pick(i,IMG.senders);if(!S){miss++;continue}
+      const ux=xs[l]+(xs[l+1]-xs[l])*0.55,uy=ny(i)+(t?7:-7);
+      c.globalAlpha=0.15+0.85*g;c.strokeStyle=IMG.senders==='rand'?neg:grp;c.lineWidth=1.1;for(const s of S){c.beginPath();c.moveTo(xs[l],ny(s));c.lineTo(ux,uy);c.stroke()}
+      c.strokeStyle=unit;c.lineWidth=1.4;c.beginPath();c.moveTo(ux,uy);c.lineTo(xs[l+1],ny(i));c.stroke();
+      c.fillStyle=unit;c.fillRect(ux-3,uy-3,6,6);c.globalAlpha=1;drawn++}}
+  // nodes
+  for(let l=1;l<=4;l++)for(let i=0;i<n;i++){c.beginPath();c.arc(xs[l],ny(i),2.2,0,2*Math.PI);c.fillStyle=(l>=2&&act.includes(l-1)&&receivers.includes(i))?gate:ink2;c.fill()}
+  for(let k=0;k<10;k++){c.beginPath();c.arc(xs[5],cy(k),4,0,2*Math.PI);c.fillStyle=css('--panel');c.fill();c.strokeStyle=ink;c.lineWidth=1.2;c.stroke()}
+  // labels
+  c.fillStyle=ink2;c.font='12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';
+  const lab=['image (16 patches)','512 units = 64 groups','layer 1','layer 2','layer 3','10 classes'];lab.forEach((t,k)=>c.fillText(t,xs[k],bot+10));
+  c.textBaseline='bottom';for(const l of act)c.fillText('three-body terms',(xs[l]+xs[l+1])/2,top-6);
+  const where=INET.layers==='all'?'every hidden layer':INET.layers==='l1'?'the first hidden layer':'the last hidden layer';
+  $('imgNetNote').textContent='';
+  $('capImgNet').textContent='Drawn: '+drawn+' of the '+(128*act.length)+' three-body messages in '+where+' (two per node; eight receiver nodes per layer shown, filled dark), senders chosen as in the panel above ('+(IMG.senders==='tri'?'a triangle of neighbors':IMG.senders==='wedge'?'an open wedge of neighbors':'random non-neighbors')+'), gate '+g.toFixed(2)+'. Each layer has 64 × 8 / 2 = 256 pairwise edges, 512 directed messages, and 41,664 candidate triples; in the paper, the terms were tried in all three layers at once (the pre-registered test) and in the first or the last layer only, with the same null result at every depth, and the gated search over all candidates of every layer closed every gate. The trained pairwise network itself carries most of its three-node interaction content in the deeper layers (Sec. IX of the paper), which is why the placement question has to be asked layer by layer.'+(miss?' ('+miss+' placements had no sender triple of the requested kind on this graph.)':'');
+}
+function setLayers(k){INET.layers=k;for(const [id,v] of [['lAll','all'],['l1','l1'],['l3','l3']])$(id).setAttribute('aria-pressed',String(v===k));drawImgNet()}
+$('lAll').addEventListener('click',()=>setLayers('all'));$('l1').addEventListener('click',()=>setLayers('l1'));$('l3').addEventListener('click',()=>setLayers('l3'));
+// ------------------------------------------------------------------ wiring
+function bindRange(id,key,parse,after){$(id).addEventListener('input',e=>{ui[key]=parse(e.target.value);after&&after()})}
+bindRange('rN','n',Number,()=>{rebuildTeacher()});
+bindRange('rM','m',Number,()=>{rebuildTeacher()});
+bindRange('rS','Ni',Number,()=>{if(running)return;makeData(N());students={};curves={};refreshStats();drawAll();$('status').textContent='New training set of '+N().toLocaleString()+' samples; students reset.'});
+bindRange('rW','width',Number,()=>{students={};curves={};refreshStats();drawAll()});
+bindRange('rT','steps',Number,()=>{refreshStats();drawCurve()});
+bindRange('rL','lr',Number,()=>{refreshStats()});
+$('tHyper').addEventListener('click',()=>{ui.kind='hyper';$('tHyper').setAttribute('aria-pressed','true');$('tSimp').setAttribute('aria-pressed','false');rebuildTeacher()});
+$('tSimp').addEventListener('click',()=>{ui.kind='simp';$('tSimp').setAttribute('aria-pressed','true');$('tHyper').setAttribute('aria-pressed','false');rebuildTeacher()});
+$('bTeacher').addEventListener('click',()=>{if(running)return;teacherSeed++;rebuildTeacher()});
+$('bSample').addEventListener('click',()=>{srand(Date.now()%1000003);const s=[];for(let a=0;a<teacher.n;a++)s.push(rand()<0.5?-1:1);sampleShown={s,e:energy(teacher,s)};drawTeacher();drawNet()});
+$('bTrain').addEventListener('click',train);
+$('bStop').addEventListener('click',()=>{stopFlag=true});
+$('bSweep').addEventListener('click',runSweep);
+for(const id of ['cPW','cOR','cGA'])$(id).addEventListener('change',()=>{students={};curves={};drawAll()});
+$('cvTeacher').addEventListener('mousemove',e=>{const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,n=teacher.n,cx=r.width/2,cy=r.height/2,R=Math.min(r.width,r.height)/2-34;let hv=-1;
+  for(let a=0;a<n;a++){const t=-Math.PI/2+2*Math.PI*a/n;if(Math.hypot(x-(cx+R*Math.cos(t)),y-(cy+R*Math.sin(t)))<14)hv=a}if(hv!==hover){hover=hv;drawTeacher()}});
+$('cvTeacher').addEventListener('mouseleave',()=>{hover=-1;drawTeacher()});
+window.addEventListener('resize',drawAll);window.addEventListener('themechange',drawAll);
+teacher=makeTeacher(ui.n,ui.m,ui.kind,teacherSeed);makeData(N());refreshStats();drawAll();
+</script>
+</body>
+</html>
