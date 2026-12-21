@@ -1,6 +1,6 @@
 # Necessity of higher-order interactions as a question of learnability
 
-Manuscript, code and data for *Necessity of Higher-Order Interactions as a Question of Learnability* (Sang Hoon Lee, Department of Physics,
+Manuscript, code and data for *Necessity of higher-Order interactions as a question of learnability* (Sang Hoon Lee, Department of Physics,
 Gyeongsang National University).
 
 Whether interactions among groups need hypergraphs, or graphs with nonlinear functions suffice, is debated. Both
